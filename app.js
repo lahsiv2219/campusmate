@@ -6,31 +6,108 @@ const SAMPLE_LEADERBOARD = [
   { name: "Rohan (sample data)", xp: 45 }
 ];
 
+const ROLE_CODES = { staff: "STAFF123", admin: "ADMIN123" };
+const DEPTS = ["Electrical", "Plumbing", "IT", "Cleaning", "Mess", "General"];
+const PRIORITIES = ["High", "Medium", "Low"];
+
 const state = loadState();
 let currentTab = "active";
-let lastXp = state.xp;
+let authMode = "login";
+let lastXp = state.currentUser ? getProgress(state.currentUser.username).xp : 0;
+let pendingBeforePhoto = null;
+let resolvingId = null;
 
 const form = document.getElementById("inputForm");
 const inputEl = document.getElementById("userInput");
 const errorEl = document.getElementById("inputError");
-const simulateBtn = document.getElementById("simulateBtn");
 const clearLogBtn = document.getElementById("clearLogBtn");
+const beforePhotoInput = document.getElementById("beforePhotoInput");
+const beforePhotoName = document.getElementById("beforePhotoName");
+const clearPhotoBtn = document.getElementById("clearPhotoBtn");
+const afterPhotoInput = document.getElementById("afterPhotoInput");
+const photoModal = document.getElementById("photoModal");
+const modalImg = document.getElementById("modalImg");
+const closeModalBtn = document.getElementById("closeModalBtn");
+const authForm = document.getElementById("authForm");
+const authUser = document.getElementById("authUser");
+const authPass = document.getElementById("authPass");
+const authRole = document.getElementById("authRole");
+const authCode = document.getElementById("authCode");
+const authError = document.getElementById("authError");
+const logoutBtn = document.getElementById("logoutBtn");
+const staffNoticeForm = document.getElementById("staffNoticeForm");
+const staffNoticeInput = document.getElementById("staffNoticeInput");
+const staffNoticeError = document.getElementById("staffNoticeError");
+const adminNoticeForm = document.getElementById("adminNoticeForm");
+const adminNoticeInput = document.getElementById("adminNoticeInput");
+const adminNoticeError = document.getElementById("adminNoticeError");
+const adminSimulateBtn = document.getElementById("adminSimulateBtn");
+
+function getProgress(username) {
+  if (!state.userProgress) state.userProgress = {};
+  if (!state.userProgress[username]) state.userProgress[username] = { xp: 0, ticks: {} };
+  return state.userProgress[username];
+}
 
 function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (saved) {
+      saved.users = saved.users || [];
+      saved.currentUser = saved.currentUser || null;
+      saved.userProgress = saved.userProgress || {};
+      (saved.complaints || []).forEach((c) => {
+        if (!Array.isArray(c.reporters)) c.reporters = [];
+      });
       (saved.notices || []).forEach((n) => (n.tasks || []).forEach((t) => {
         if (t.done && t.awarded === undefined) t.awarded = true;
       }));
       return saved;
     }
   } catch (_) {}
-  return { day: 0, xp: 0, complaints: [], notices: [], logs: [] };
+  return { day: 0, xp: 0, complaints: [], notices: [], logs: [], users: [], currentUser: null, userProgress: {} };
 }
 
 function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
+  } catch (err) {
+    const msg = "Storage is full! Remove old items or clear browser storage before saving more photos.";
+    if (errorEl) errorEl.textContent = msg;
+    alert(msg);
+    return false;
+  }
+}
+
+function resizeImageToJpeg(file, maxSize = 600, quality = 0.72) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read photo."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image file."));
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function clearPendingPhoto() {
+  pendingBeforePhoto = null;
+  beforePhotoInput.value = "";
+  beforePhotoName.textContent = "";
+  clearPhotoBtn.hidden = true;
 }
 
 function esc(str) {
@@ -130,57 +207,88 @@ function routeInput(rawText) {
 
 function handleSubmit(e) {
   e.preventDefault();
+  const me = state.currentUser && state.currentUser.username;
+  if (!me || state.currentUser.role !== "student") return;
   const raw = inputEl.value.trim();
   if (!raw) {
-    errorEl.textContent = "Please type a complaint or notice first.";
+    errorEl.textContent = "Please describe a complaint first.";
     inputEl.focus();
     return;
   }
   errorEl.textContent = "";
 
   const result = routeInput(raw);
+  if (result.type === "notice") {
+    errorEl.textContent = "Only Staff or Admin can post notices. Describe a campus issue to report a complaint.";
+    return;
+  }
   result.steps.forEach((s) => addLog(s.step, s.detail, s.reason));
 
-  if (result.type === "complaint") {
-    const existing = state.complaints.find(
-      (c) => c.status === "open" && c.problemKey === result.problemKey && c.placeKey === result.placeKey
-    );
-    if (existing) {
-      existing.reports += 1;
-      const rank = { Low: 1, Medium: 2, High: 3 };
-      if (rank[result.priority] > rank[existing.priority]) existing.priority = result.priority;
-      state.xp += 5;
-      addLog("Duplicate merge", `Merged into "${existing.text}" (Reports: ${existing.reports})`, "Same problem and same location already open. +5 XP.");
-    } else {
-      state.complaints.unshift({
-        id: Date.now().toString(),
-        text: raw,
-        department: result.department,
-        priority: result.priority,
-        place: result.place,
-        problemKey: result.problemKey,
-        placeKey: result.placeKey,
-        reports: 1,
-        status: "open",
-        escalated: false,
-        createdDay: state.day
-      });
-      state.xp += 10;
-      addLog("Action", "Complaint created", "New complaint saved. +10 XP.");
+  const existing = state.complaints.find(
+    (c) => c.status === "open" && c.problemKey === result.problemKey && c.placeKey === result.placeKey
+  );
+  if (existing) {
+    if (!existing.reporters.includes(me)) {
+      existing.reporters.push(me);
+      existing.reports = existing.reporters.length;
     }
+    const rank = { Low: 1, Medium: 2, High: 3 };
+    if (rank[result.priority] > rank[existing.priority]) existing.priority = result.priority;
+    addLog("Duplicate merge", `Merged into "${existing.text}" (Reports: ${existing.reports})`, "Same problem and location already open. Reporter added (no XP until resolved).");
   } else {
-    state.notices.unshift({
+    const created = {
       id: Date.now().toString(),
       text: raw,
-      deadline: result.deadline,
-      tasks: result.tasks.map((t) => ({ text: t, done: false })),
+      department: result.department,
+      priority: result.priority,
+      place: result.place,
+      problemKey: result.problemKey,
+      placeKey: result.placeKey,
+      reporters: [me],
+      reports: 1,
+      status: "open",
+      inProgress: false,
+      escalated: false,
+      xpAwarded: false,
+      beforePhoto: pendingBeforePhoto,
+      afterPhoto: null,
       createdDay: state.day
-    });
-    state.xp += 10;
-    addLog("Action", `Notice added (${result.tasks.length} tasks)`, "Checklist created with deadline. +10 XP.");
+    };
+    state.complaints.unshift(created);
+    addLog("Action", "Complaint created", pendingBeforePhoto ? "Saved with before photo. XP awarded once staff resolves." : "New complaint saved. XP awarded once staff resolves.");
+    if (!saveState()) {
+      state.complaints.shift();
+      return;
+    }
   }
 
+  clearPendingPhoto();
   inputEl.value = "";
+  saveState();
+  render();
+}
+
+function postNotice(rawInput, errTarget) {
+  const raw = rawInput.value.trim();
+  if (!raw) {
+    errTarget.textContent = "Please type a notice first.";
+    rawInput.focus();
+    return;
+  }
+  errTarget.textContent = "";
+  const result = routeInput(raw);
+  const deadline = result.type === "notice" ? result.deadline : "No deadline found";
+  const tasks = result.type === "notice" ? result.tasks : [raw];
+  state.notices.unshift({
+    id: Date.now().toString(),
+    text: raw,
+    deadline,
+    postedBy: state.currentUser ? state.currentUser.username : "staff",
+    tasks: tasks.map((t) => ({ text: t, done: false })),
+    createdDay: state.day
+  });
+  addLog("Notice posted", `${raw} (${tasks.length} task(s))`, `Posted by ${state.currentUser.role}.`);
+  rawInput.value = "";
   saveState();
   render();
 }
@@ -212,43 +320,79 @@ function simulateTwoDays() {
 function resolveComplaint(id) {
   const c = state.complaints.find((x) => x.id === id);
   if (!c || c.status === "resolved") return;
-  c.status = "resolved";
-  c.completedAt = Date.now();
-  addLog("Resolved", c.text, "Marked resolved by staff (no XP).");
-  saveState();
-  render();
+  resolvingId = id;
+  afterPhotoInput.value = "";
+  afterPhotoInput.click();
+}
+
+async function finishResolveWithPhoto(file) {
+  const c = state.complaints.find((x) => x.id === resolvingId);
+  resolvingId = null;
+  if (!c || c.status === "resolved" || !file) return;
+  try {
+    const afterData = await resizeImageToJpeg(file);
+    const prevAfter = c.afterPhoto || null;
+    c.afterPhoto = afterData;
+    c.status = "resolved";
+    c.inProgress = false;
+    c.completedAt = Date.now();
+    const awardedNow = !c.xpAwarded;
+    if (awardedNow) {
+      c.xpAwarded = true;
+      (c.reporters || []).forEach((u) => { getProgress(u).xp += 10; });
+    }
+    addLog("Resolved", c.text, "Resolved by staff with after photo. +10 XP to reporter(s).");
+    if (!saveState()) {
+      c.afterPhoto = prevAfter;
+      c.status = "open";
+      c.completedAt = null;
+      if (awardedNow) {
+        c.xpAwarded = false;
+        (c.reporters || []).forEach((u) => { getProgress(u).xp = Math.max(0, getProgress(u).xp - 10); });
+      }
+      state.logs.shift();
+      return;
+    }
+    render();
+  } catch (err) {
+    alert(err.message || "Could not process the after photo.");
+  }
 }
 
 function toggleTask(noticeId, idx) {
+  const me = state.currentUser && state.currentUser.username;
+  if (!me || state.currentUser.role !== "student") return;
   const n = state.notices.find((x) => x.id === noticeId);
   if (!n || !n.tasks[idx]) return;
-  const task = n.tasks[idx];
-  task.done = !task.done;
-  if (task.done && !task.awarded) {
-    task.awarded = true;
-    task.completedAt = Date.now();
-    state.xp += 10;
-    addLog("Task update", task.text, "Checked off and moved to Completed. +10 XP.");
-  } else if (task.done) {
-    task.completedAt = Date.now();
-    addLog("Task update", task.text, "Moved to Completed (XP already awarded).");
+  const prog = getProgress(me);
+  const key = `${noticeId}:${idx}`;
+  const tick = prog.ticks[key] || { done: false, awarded: false, completedAt: null };
+  tick.done = !tick.done;
+  if (tick.done && !tick.awarded) {
+    tick.awarded = true;
+    tick.completedAt = Date.now();
+    prog.xp += 10;
+    addLog("Task update", n.tasks[idx].text, "Checked off and moved to Completed. +10 XP.");
+  } else if (tick.done) {
+    tick.completedAt = Date.now();
+    addLog("Task update", n.tasks[idx].text, "Moved to Completed (XP already awarded).");
   } else {
-    task.completedAt = null;
-    addLog("Task update", task.text, "Unchecked and moved back to Active.");
+    tick.completedAt = null;
+    addLog("Task update", n.tasks[idx].text, "Unchecked and moved back to Active.");
   }
+  prog.ticks[key] = tick;
   saveState();
   render();
 }
 
-function getBadges() {
-  const resolvedCount = state.complaints.filter((c) => c.status === "resolved").length;
-  const doneTasks = state.notices.reduce((sum, n) => sum + n.tasks.filter((t) => t.done).length, 0);
+function getBadges(myXp, myComplaints, doneTasks) {
+  const resolvedCount = myComplaints.filter((c) => c.status === "resolved").length;
   return [
-    { name: "First Step", earned: state.xp >= 10 },
-    { name: "Reporter", earned: state.complaints.length > 0 },
-    { name: "Organizer", earned: state.notices.length > 0 || doneTasks > 0 },
+    { name: "First Step", earned: myXp >= 10 },
+    { name: "Reporter", earned: myComplaints.length > 0 },
+    { name: "Organizer", earned: doneTasks > 0 },
     { name: "Problem Solver", earned: resolvedCount > 0 },
-    { name: "Campus Hero", earned: state.xp >= 100 }
+    { name: "Campus Hero", earned: myXp >= 100 }
   ];
 }
 
@@ -269,7 +413,113 @@ function showXpPopup(delta) {
   pop.classList.add("show");
 }
 
+function renderAuth() {
+  const isSignup = authMode === "signup";
+  document.querySelectorAll("[data-auth-tab]").forEach((b) => b.classList.toggle("active", b.dataset.authTab === authMode));
+  document.getElementById("authTitle").textContent = isSignup ? "Create CampusMate Account" : "Login to CampusMate";
+  document.getElementById("authSubmitBtn").textContent = isSignup ? "Signup" : "Login";
+  document.getElementById("signupFields").hidden = !isSignup;
+  authCode.hidden = !isSignup || authRole.value === "student";
+}
+
+function renderStaff() {
+  const open = state.complaints.filter((c) => c.status === "open");
+  document.getElementById("staffComplaintCount").textContent = open.length;
+  document.getElementById("staffComplaintsList").innerHTML = open.length ? open.map((c) => `
+    <div class="item">
+      <p class="item-title">${esc(c.text)}</p>
+      <div class="item-meta">
+        <span class="tag">${esc(c.department)}</span>
+        <span class="tag tag-${c.priority.toLowerCase()}">${esc(c.priority)}</span>
+        <span class="tag">${esc(c.place)}</span>
+        ${c.inProgress ? `<span class="tag tag-deadline">Working on it</span>` : ""}
+        ${c.escalated ? `<span class="tag tag-escalated">Escalated</span>` : ""}
+      </div>
+      ${c.beforePhoto ? `<div class="photo-thumbs"><span class="photo-box">Before<img class="photo-thumb" src="${c.beforePhoto}" alt="Before photo" data-zoom="${esc(c.beforePhoto)}" /></span></div>` : ""}
+      <div class="item-actions">
+        <span class="report-count">Reports: ${c.reports}</span>
+        <div class="admin-controls">
+          <button type="button" class="btn btn-working ${c.inProgress ? "active" : ""}" data-working="${esc(c.id)}">${c.inProgress ? "Working on it ✓" : "Working on it"}</button>
+          <button type="button" class="btn btn-resolve" data-resolve="${esc(c.id)}">Staff: Resolve</button>
+        </div>
+      </div>
+    </div>`).join("") : `<p class="empty">No open complaints right now.</p>`;
+}
+
+function renderAdmin() {
+  const openCount = state.complaints.filter((c) => c.status === "open").length;
+  const escCount = state.complaints.filter((c) => c.status === "open" && c.escalated).length;
+  const resCount = state.complaints.filter((c) => c.status === "resolved").length;
+  document.getElementById("statOpen").textContent = openCount;
+  document.getElementById("statEscalated").textContent = escCount;
+  document.getElementById("statResolved").textContent = resCount;
+
+  document.getElementById("adminComplaintsList").innerHTML = state.complaints.length ? state.complaints.map((c) => `
+    <div class="item">
+      <p class="item-title">${esc(c.text)}</p>
+      <div class="item-meta">
+        <span class="tag tag-${c.status === "resolved" ? "low" : "deadline"}">${c.status === "resolved" ? "Resolved" : (c.inProgress ? "Working on it" : "Open")}</span>
+        <span class="tag">${esc(c.place)}</span>
+        <span class="report-count">Reports: ${c.reports}</span>
+        ${c.escalated && c.status === "open" ? `<span class="tag tag-escalated">Escalated</span>` : ""}
+      </div>
+      <div class="admin-controls">
+        <select class="inline-select" data-dept-id="${esc(c.id)}" aria-label="Department">
+          ${DEPTS.map((d) => `<option value="${d}" ${c.department === d ? "selected" : ""}>${d}</option>`).join("")}
+        </select>
+        <select class="inline-select" data-prio-id="${esc(c.id)}" aria-label="Priority">
+          ${PRIORITIES.map((p) => `<option value="${p}" ${c.priority === p ? "selected" : ""}>${p}</option>`).join("")}
+        </select>
+      </div>
+    </div>`).join("") : `<p class="empty">No complaints yet.</p>`;
+
+  document.getElementById("adminNoticesList").innerHTML = state.notices.length ? state.notices.map((n) => `
+    <div class="item">
+      <div class="item-actions">
+        <span class="tag tag-deadline">Deadline: ${esc(n.deadline)}</span>
+        <button type="button" class="btn btn-delete" data-delete-notice="${esc(n.id)}">Delete</button>
+      </div>
+      <p class="item-title">${esc(n.text)}</p>
+    </div>`).join("") : `<p class="empty">No notices posted.</p>`;
+}
+
 function render() {
+  const user = state.currentUser;
+  const authView = document.getElementById("authView");
+  const studentView = document.getElementById("studentView");
+  const staffView = document.getElementById("staffView");
+  const adminView = document.getElementById("adminView");
+  const xpPill = document.getElementById("xpPill");
+  const userBar = document.getElementById("userBar");
+
+  if (!user) {
+    authView.hidden = false;
+    studentView.hidden = true;
+    staffView.hidden = true;
+    adminView.hidden = true;
+    xpPill.hidden = true;
+    userBar.hidden = true;
+    renderAuth();
+    return;
+  }
+
+  authView.hidden = true;
+  userBar.hidden = false;
+  const roleLabel = user.role.charAt(0).toUpperCase() + user.role.slice(1);
+  document.getElementById("userBadge").textContent = `${user.username} (${roleLabel})`;
+
+  studentView.hidden = user.role !== "student";
+  staffView.hidden = user.role !== "staff";
+  adminView.hidden = user.role !== "admin";
+  xpPill.hidden = user.role !== "student";
+
+  if (user.role === "staff") { renderStaff(); return; }
+  if (user.role === "admin") { renderAdmin(); return; }
+
+  const me = user.username;
+  const prog = getProgress(me);
+  const myComplaints = state.complaints.filter((c) => (c.reporters || []).includes(me));
+
   document.querySelectorAll("[data-tab]").forEach((btn) => {
     const active = btn.dataset.tab === currentTab;
     btn.classList.toggle("active", active);
@@ -278,22 +528,31 @@ function render() {
 
   const isCompleted = currentTab === "completed";
   document.getElementById("dayCount").textContent = state.day;
-  document.getElementById("xpCount").textContent = state.xp;
-  const pct = state.xp === 0 ? 0 : (state.xp % 100 === 0 ? 100 : state.xp % 100);
+  document.getElementById("xpCount").textContent = prog.xp;
+  const pct = prog.xp === 0 ? 0 : (prog.xp % 100 === 0 ? 100 : prog.xp % 100);
   document.getElementById("xpFill").style.width = `${pct}%`;
-  if (state.xp > lastXp) showXpPopup(state.xp - lastXp);
-  lastXp = state.xp;
+  if (prog.xp > lastXp) showXpPopup(prog.xp - lastXp);
+  lastXp = prog.xp;
   document.getElementById("activeView").hidden = isCompleted;
   document.getElementById("completedView").hidden = !isCompleted;
 
   if (isCompleted) {
     const items = [];
-    state.complaints.forEach((c) => {
-      if (c.status === "resolved") items.push({ title: c.text, type: "Complaint", at: c.completedAt || 0 });
+    myComplaints.forEach((c) => {
+      if (c.status === "resolved") {
+        items.push({
+          title: c.text,
+          type: "Complaint",
+          at: c.completedAt || 0,
+          beforePhoto: c.beforePhoto || null,
+          afterPhoto: c.afterPhoto || null
+        });
+      }
     });
     state.notices.forEach((n) => {
-      n.tasks.forEach((t) => {
-        if (t.done) items.push({ title: t.text, type: "Task", at: t.completedAt || 0 });
+      n.tasks.forEach((t, i) => {
+        const tick = prog.ticks[`${n.id}:${i}`];
+        if (tick && tick.done) items.push({ title: t.text, type: "Task", at: tick.completedAt || 0 });
       });
     });
     items.sort((a, b) => b.at - a.at);
@@ -305,20 +564,24 @@ function render() {
         <span class="completed-meta">${esc(it.type)}</span>
         <span class="completed-sep">|</span>
         <span class="completed-meta">${esc(formatCompletedTime(it.at))}</span>
+        ${(it.beforePhoto || it.afterPhoto) ? `
+          <div class="photo-thumbs">
+            ${it.beforePhoto ? `<span class="photo-box">Before<img class="photo-thumb" src="${it.beforePhoto}" alt="Before photo" data-zoom="${esc(it.beforePhoto)}" /></span>` : ""}
+            ${it.afterPhoto ? `<span class="photo-box">After<img class="photo-thumb" src="${it.afterPhoto}" alt="After photo" data-zoom="${esc(it.afterPhoto)}" /></span>` : ""}
+          </div>` : ""}
       </li>`).join("") : `<li class="empty">Nothing completed yet</li>`;
     return;
   }
 
-  const visibleComplaints = state.complaints.filter((c) => c.status === "open");
+  const visibleComplaints = myComplaints.filter((c) => c.status === "open");
   const visibleNotices = state.notices
     .map((n) => ({
       ...n,
-      visibleTasks: n.tasks.map((t, i) => ({ ...t, i })).filter((t) => !t.done)
+      visibleTasks: n.tasks.map((t, i) => ({ ...t, i, tick: prog.ticks[`${n.id}:${i}`] })).filter((t) => !(t.tick && t.tick.done))
     }))
     .filter((n) => n.visibleTasks.length > 0);
+  const doneTasksCount = Object.values(prog.ticks).filter((t) => t && t.done).length;
 
-  document.getElementById("dayCount").textContent = state.day;
-  document.getElementById("xpCount").textContent = state.xp;
   document.getElementById("complaintCount").textContent = visibleComplaints.length;
   document.getElementById("noticeCount").textContent = visibleNotices.length;
 
@@ -332,11 +595,11 @@ function render() {
           <span class="tag">${esc(c.department)}</span>
           <span class="tag ${pClass}">${esc(c.priority)}</span>
           <span class="tag">${esc(c.place)}</span>
+          ${c.inProgress ? `<span class="tag tag-deadline">Working on it</span>` : ""}
           ${c.escalated ? `<span class="tag tag-escalated">Escalated</span>` : ""}
         </div>
         <div class="item-actions">
           <span class="report-count">Reports: ${c.reports}</span>
-          <button type="button" class="btn btn-resolve" data-resolve="${esc(c.id)}">Staff: Resolve</button>
         </div>
       </div>`;
   }).join("") : `<p class="empty">No active complaints.</p>`;
@@ -365,11 +628,11 @@ function render() {
       <span class="log-reason">${esc(l.reason)}</span>
     </div>`).join("") : `<p class="empty">Agent decisions will appear here.</p>`;
 
-  document.getElementById("badgesList").innerHTML = getBadges().map((b) =>
+  document.getElementById("badgesList").innerHTML = getBadges(prog.xp, myComplaints, doneTasksCount).map((b) =>
     `<span class="badge ${b.earned ? "earned" : ""}">${b.earned ? "★ " : ""}${esc(b.name)}</span>`
   ).join("");
 
-  const board = [...SAMPLE_LEADERBOARD, { name: "You", xp: state.xp, me: true }]
+  const board = [...SAMPLE_LEADERBOARD, { name: `${me} (You)`, xp: prog.xp, me: true }]
     .sort((a, b) => b.xp - a.xp);
   document.getElementById("leaderboardList").innerHTML = board.map((u, i) => `
     <li class="${u.me ? "me" : ""}">
@@ -379,14 +642,100 @@ function render() {
 }
 
 form.addEventListener("submit", handleSubmit);
-simulateBtn.addEventListener("click", simulateTwoDays);
+adminSimulateBtn.addEventListener("click", simulateTwoDays);
+staffNoticeForm.addEventListener("submit", (e) => { e.preventDefault(); postNotice(staffNoticeInput, staffNoticeError); });
+adminNoticeForm.addEventListener("submit", (e) => { e.preventDefault(); postNotice(adminNoticeInput, adminNoticeError); });
 clearLogBtn.addEventListener("click", () => {
   state.logs = [];
   saveState();
   render();
 });
 
+authRole.addEventListener("change", () => {
+  authCode.hidden = authMode !== "signup" || authRole.value === "student";
+});
+
+authForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const username = authUser.value.trim();
+  const password = authPass.value;
+  if (!username || !password) {
+    authError.textContent = "Enter both username and password.";
+    return;
+  }
+  if (authMode === "signup") {
+    const role = authRole.value;
+    if (ROLE_CODES[role] && authCode.value.trim() !== ROLE_CODES[role]) {
+      authError.textContent = `Invalid code for ${role}.`;
+      return;
+    }
+    if (state.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
+      authError.textContent = "Username already exists. Try logging in.";
+      return;
+    }
+    state.users.push({ username, password, role });
+    state.currentUser = { username, role };
+    lastXp = getProgress(username).xp;
+  } else {
+    const found = state.users.find((u) => u.username.toLowerCase() === username.toLowerCase() && u.password === password);
+    if (!found) {
+      authError.textContent = "Wrong username or password.";
+      return;
+    }
+    state.currentUser = { username: found.username, role: found.role };
+    lastXp = getProgress(found.username).xp;
+  }
+  authError.textContent = "";
+  authUser.value = "";
+  authPass.value = "";
+  authCode.value = "";
+  currentTab = "active";
+  saveState();
+  render();
+});
+
+logoutBtn.addEventListener("click", () => {
+  state.currentUser = null;
+  currentTab = "active";
+  clearPendingPhoto();
+  saveState();
+  render();
+});
+
+beforePhotoInput.addEventListener("change", async () => {
+  const file = beforePhotoInput.files && beforePhotoInput.files[0];
+  if (!file) return;
+  try {
+    pendingBeforePhoto = await resizeImageToJpeg(file);
+    beforePhotoName.textContent = file.name;
+    clearPhotoBtn.hidden = false;
+    errorEl.textContent = "";
+  } catch (err) {
+    clearPendingPhoto();
+    errorEl.textContent = err.message || "Could not process photo.";
+  }
+});
+
+clearPhotoBtn.addEventListener("click", clearPendingPhoto);
+
+afterPhotoInput.addEventListener("change", () => {
+  const file = afterPhotoInput.files && afterPhotoInput.files[0];
+  if (file) finishResolveWithPhoto(file);
+  else resolvingId = null;
+});
+
+closeModalBtn.addEventListener("click", () => { photoModal.hidden = true; modalImg.src = ""; });
+photoModal.addEventListener("click", (e) => {
+  if (e.target === photoModal) { photoModal.hidden = true; modalImg.src = ""; }
+});
+
 document.addEventListener("click", (e) => {
+  const zoom = e.target.closest("[data-zoom]");
+  if (zoom) {
+    modalImg.src = zoom.dataset.zoom;
+    photoModal.hidden = false;
+    return;
+  }
   const tab = e.target.closest("[data-tab]");
   if (tab) {
     currentTab = tab.dataset.tab;
@@ -400,6 +749,31 @@ document.addEventListener("click", (e) => {
     errorEl.textContent = "";
     return;
   }
+  const authTab = e.target.closest("[data-auth-tab]");
+  if (authTab) {
+    authMode = authTab.dataset.authTab;
+    authError.textContent = "";
+    renderAuth();
+    return;
+  }
+  const workBtn = e.target.closest("[data-working]");
+  if (workBtn) {
+    const c = state.complaints.find((x) => x.id === workBtn.dataset.working);
+    if (c) {
+      c.inProgress = !c.inProgress;
+      addLog("Status update", c.text, c.inProgress ? "Staff marked as Working on it." : "Staff removed Working on it.");
+      saveState();
+      render();
+    }
+    return;
+  }
+  const delBtn = e.target.closest("[data-delete-notice]");
+  if (delBtn) {
+    state.notices = state.notices.filter((n) => n.id !== delBtn.dataset.deleteNotice);
+    saveState();
+    render();
+    return;
+  }
   const resBtn = e.target.closest("[data-resolve]");
   if (resBtn) resolveComplaint(resBtn.dataset.resolve);
 });
@@ -407,6 +781,12 @@ document.addEventListener("click", (e) => {
 document.addEventListener("change", (e) => {
   if (e.target.matches("[data-notice]")) {
     toggleTask(e.target.dataset.notice, Number(e.target.dataset.idx));
+  } else if (e.target.matches("[data-dept-id]")) {
+    const c = state.complaints.find((x) => x.id === e.target.dataset.deptId);
+    if (c) { c.department = e.target.value; saveState(); render(); }
+  } else if (e.target.matches("[data-prio-id]")) {
+    const c = state.complaints.find((x) => x.id === e.target.dataset.prioId);
+    if (c) { c.priority = e.target.value; saveState(); render(); }
   }
 });
 

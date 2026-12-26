@@ -16,19 +16,49 @@
           <p class="subtitle">One input box for complaints &amp; notices</p>
         </div>
       </div>
-      <div class="xp-pill" aria-live="polite">
-        <div class="xp-top">
-          <span class="xp-label">Day <strong id="dayCount">0</strong></span>
-          <span class="divider">•</span>
-          <span class="xp-label"><strong id="xpCount">0</strong> XP</span>
+      <div class="header-right">
+        <div id="xpPill" class="xp-pill" aria-live="polite" hidden>
+          <div class="xp-top">
+            <span class="xp-label">Day <strong id="dayCount">0</strong></span>
+            <span class="divider">•</span>
+            <span class="xp-label"><strong id="xpCount">0</strong> XP</span>
+          </div>
+          <div class="xp-bar" aria-hidden="true"><div id="xpFill" class="xp-fill"></div></div>
+          <span id="xpPopup" class="xp-popup" aria-hidden="true"></span>
         </div>
-        <div class="xp-bar" aria-hidden="true"><div id="xpFill" class="xp-fill"></div></div>
-        <span id="xpPopup" class="xp-popup" aria-hidden="true"></span>
+        <div id="userBar" class="user-bar" hidden>
+          <span id="userBadge" class="user-badge"></span>
+          <button type="button" id="logoutBtn" class="btn btn-logout">Logout</button>
+        </div>
       </div>
     </div>
   </header>
 
   <main class="container">
+    <section id="authView" class="card auth-card">
+      <div class="tabs auth-tabs" role="tablist">
+        <button type="button" class="tab active" data-auth-tab="login">Login</button>
+        <button type="button" class="tab" data-auth-tab="signup">Signup</button>
+      </div>
+      <h2 id="authTitle">Login to CampusMate</h2>
+      <p class="subtitle auth-note">Demo only — stored locally in your browser.</p>
+      <form id="authForm" class="auth-form" novalidate>
+        <input id="authUser" type="text" placeholder="Username (e.g. ananya)" autocomplete="username" />
+        <input id="authPass" type="password" placeholder="Password" autocomplete="current-password" />
+        <div id="signupFields" class="signup-fields" hidden>
+          <select id="authRole" aria-label="Role">
+            <option value="student">Student (User)</option>
+            <option value="staff">Staff</option>
+            <option value="admin">Admin</option>
+          </select>
+          <input id="authCode" type="text" placeholder="Role code (Staff/Admin only)" hidden />
+        </div>
+        <button type="submit" id="authSubmitBtn" class="btn btn-primary">Login</button>
+        <p id="authError" class="error-msg" role="alert"></p>
+      </form>
+    </section>
+
+    <div id="studentView" hidden>
     <div class="tabs" role="tablist" aria-label="View filter">
       <button type="button" class="tab active" role="tab" aria-selected="true" data-tab="active">Active</button>
       <button type="button" class="tab" role="tab" aria-selected="false" data-tab="completed">Completed</button>
@@ -42,17 +72,24 @@
           <input
             id="userInput"
             type="text"
-            placeholder="e.g., Fan sparking in room 204 hostel B  OR  Submit physics lab file by 5 January and pay exam fee"
+            placeholder="Describe a campus complaint (e.g., Fan sparking in room 204 hostel B)"
             autocomplete="off"
           />
           <button type="submit" class="btn btn-primary">Send</button>
+        </div>
+        <div class="photo-row">
+          <label class="photo-attach">
+            <input id="beforePhotoInput" type="file" accept="image/*" capture="environment" hidden />
+            <span>📷 Attach photo (optional)</span>
+          </label>
+          <span id="beforePhotoName" class="photo-name"></span>
+          <button type="button" id="clearPhotoBtn" class="btn btn-ghost" hidden>Remove</button>
         </div>
         <p id="inputError" class="error-msg" role="alert"></p>
       </form>
       <div class="examples">
         <span>Try:</span>
         <button type="button" class="chip" data-example="Fan sparking in room 204 hostel B">Fan sparking in room 204 hostel B</button>
-        <button type="button" class="chip" data-example="Submit physics lab file by 5 January and pay exam fee">Submit physics lab file by 5 January and pay exam fee</button>
       </div>
     </section>
 
@@ -60,7 +97,6 @@
       <section class="card">
         <div class="card-head">
           <h2><span class="sec-icon" aria-hidden="true">🛠️</span>Complaints <span id="complaintCount" class="count">0</span></h2>
-          <button type="button" id="simulateBtn" class="btn btn-secondary">Simulate 2 days</button>
         </div>
         <div id="complaintsList" class="list"></div>
       </section>
@@ -109,7 +145,64 @@
       <h2 class="completed-title">Completed History</h2>
       <ul id="completedList" class="completed-list"></ul>
     </section>
+    </div>
+
+    <div id="staffView" hidden>
+      <section class="card hero-input">
+        <h2 class="role-title"><span class="sec-icon" aria-hidden="true">📋</span>Post Notice</h2>
+        <form id="staffNoticeForm" novalidate>
+          <div class="input-row">
+            <input id="staffNoticeInput" type="text" placeholder="e.g., Pay exam fee by 5 January" autocomplete="off" />
+            <button type="submit" class="btn btn-primary">Post Notice</button>
+          </div>
+          <p id="staffNoticeError" class="error-msg" role="alert"></p>
+        </form>
+      </section>
+      <section class="card">
+        <div class="card-head">
+          <h2><span class="sec-icon" aria-hidden="true">🛠️</span>Open Complaints <span id="staffComplaintCount" class="count">0</span></h2>
+        </div>
+        <div id="staffComplaintsList" class="list"></div>
+      </section>
+    </div>
+
+    <div id="adminView" hidden>
+      <div class="stats-grid">
+        <div class="card stat-card"><span class="stat-label">Open</span><strong id="statOpen" class="stat-num">0</strong></div>
+        <div class="card stat-card"><span class="stat-label">Escalated</span><strong id="statEscalated" class="stat-num stat-warn">0</strong></div>
+        <div class="card stat-card"><span class="stat-label">Resolved</span><strong id="statResolved" class="stat-num stat-ok">0</strong></div>
+      </div>
+      <div class="grid-main">
+        <section class="card">
+          <div class="card-head">
+            <h2><span class="sec-icon" aria-hidden="true">🛠️</span>All Complaints</h2>
+            <button type="button" id="adminSimulateBtn" class="btn btn-secondary">Simulate 2 days</button>
+          </div>
+          <div id="adminComplaintsList" class="list"></div>
+        </section>
+        <section class="card">
+          <div class="card-head">
+            <h2><span class="sec-icon" aria-hidden="true">📋</span>Manage Notices</h2>
+          </div>
+          <form id="adminNoticeForm" class="admin-notice-form" novalidate>
+            <div class="input-row">
+              <input id="adminNoticeInput" type="text" placeholder="e.g., Pay exam fee by 5 January" autocomplete="off" />
+              <button type="submit" class="btn btn-primary">Post</button>
+            </div>
+            <p id="adminNoticeError" class="error-msg" role="alert"></p>
+          </form>
+          <div id="adminNoticesList" class="list"></div>
+        </section>
+      </div>
+    </div>
   </main>
+
+  <input id="afterPhotoInput" type="file" accept="image/*" capture="environment" hidden />
+
+  <div id="photoModal" class="photo-modal" hidden role="dialog" aria-modal="true" aria-label="Enlarged photo">
+    <button type="button" id="closeModalBtn" class="btn modal-close" aria-label="Close photo">✕ Close</button>
+    <img id="modalImg" src="" alt="Proof photo" />
+  </div>
 
   <script src="app.js"></script>
 </body>
