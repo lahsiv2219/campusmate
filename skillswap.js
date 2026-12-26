@@ -6,6 +6,7 @@
 
   let activeSessionId = null;
   let aiMatches = null;
+  let editingProfile = false;
   let busy = false;
   let busyLabel = "";
   let message = "";
@@ -23,8 +24,22 @@
 
   function myProfile(x) {
     const me = state.currentUser.username;
-    if (!x.ssProfiles[me]) x.ssProfiles[me] = { teach: "", learn: "", level: "Beginner", freeTime: "" };
-    return x.ssProfiles[me];
+    if (!x.ssProfiles[me]) x.ssProfiles[me] = { teach: "", learn: "", level: "Beginner", freeTime: "", phone: "", email: "", otherContact: "", shareContact: false, saved: false };
+    const p = x.ssProfiles[me];
+    if (p.phone === undefined) p.phone = "";
+    if (p.email === undefined) p.email = "";
+    if (p.otherContact === undefined) p.otherContact = "";
+    if (p.shareContact === undefined) p.shareContact = false;
+    return p;
+  }
+  function contactBlockHtml(x, username) {
+    const p = x.ssProfiles[username];
+    if (!p || !p.shareContact) return `<span class="muted">Not shared</span>`;
+    const parts = [];
+    if (p.phone) parts.push(`Phone: ${esc(p.phone)}`);
+    if (p.email) parts.push(`Email: ${esc(p.email)}`);
+    if (p.otherContact) parts.push(`Other: ${esc(p.otherContact)}`);
+    return parts.length ? parts.join(" • ") : `<span class="muted">No contact details added</span>`;
   }
 
   function teacherStats(x, username) {
@@ -90,7 +105,10 @@
       ${message ? `<p class="error-msg" role="alert">${esc(message)}</p>` : ""}
 
       <div class="ss-card">
-        <h3><span>📅 Schedule &amp; Meeting Details</span></h3>
+        <h3><span>📅 Schedule, Contacts &amp; Meeting Details</span></h3>
+        <div class="ss-item" style="font-size:0.84rem;">
+          <div><strong>${esc(isTeacher ? ses.learner : ses.teacher)}'s contact:</strong> ${contactBlockHtml(x, isTeacher ? ses.learner : ses.teacher)}</div>
+        </div>
         <form data-ss-details class="ss-grid">
           <label class="ex-field">Date &amp; time<input type="text" name="when" class="inline-select" value="${esc(ses.when || "")}" placeholder="e.g. Sat 4:00 PM" /></label>
           <label class="ex-field">Room or https:// link<input type="text" name="where" class="inline-select" value="${esc(ses.where || "")}" placeholder="e.g. Library table 3 or https://meet.google.com/..." /></label>
@@ -171,14 +189,26 @@
       ${message ? `<p class="error-msg" role="alert">${esc(message)}</p>` : ""}
 
       <div class="ss-card">
-        <h3><span>👤 My SkillSwap Profile</span><button type="button" class="btn btn-secondary" data-ss="ai-match" ${busy ? "disabled" : ""}>${busy && busyLabel === "match" ? "Matching..." : "🤖 AI suggest matches"}</button></h3>
-        <form data-ss-profile class="ss-grid">
-          <label class="ex-field">Skills I can teach<input name="teach" class="inline-select" value="${esc(prof.teach)}" placeholder="e.g. Python, C++" /></label>
-          <label class="ex-field">Skills I want to learn<input name="learn" class="inline-select" value="${esc(prof.learn)}" placeholder="e.g. HTML, Calculus" /></label>
-          <label class="ex-field">Level<select name="level" class="inline-select">${["Beginner", "Intermediate", "Advanced"].map((l) => `<option value="${l}" ${prof.level === l ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-          <label class="ex-field">Free time<input name="freeTime" class="inline-select" value="${esc(prof.freeTime)}" placeholder="e.g. Mon/Wed evenings" /></label>
-          <div style="grid-column:1/-1;"><button type="submit" class="btn btn-primary">Save Profile</button></div>
-        </form>
+        <h3><span>👤 My SkillSwap Profile</span><div class="ss-row">${(!editingProfile && prof.saved) ? `<button type="button" class="btn btn-ghost" data-ss="edit-profile">Edit profile</button>` : ""}<button type="button" class="btn btn-secondary" data-ss="ai-match" ${busy ? "disabled" : ""}>${busy && busyLabel === "match" ? "Matching..." : "🤖 AI suggest matches"}</button></div></h3>
+        ${(!editingProfile && prof.saved)
+          ? `<div class="ss-item">
+              <div class="ss-row"><span><strong>Teach:</strong> ${esc(prof.teach || "—")} • <strong>Learn:</strong> ${esc(prof.learn || "—")}</span><span class="tag tag-deadline">${esc(prof.level)}</span></div>
+              <div class="muted" style="font-size:0.82rem;">Free time: ${esc(prof.freeTime || "Not set")} • Contact sharing after accept: <strong>${prof.shareContact ? "On" : "Off"}</strong></div>
+            </div>`
+          : `<form data-ss-profile class="ss-grid">
+              <label class="ex-field">Skills I can teach<input name="teach" class="inline-select" value="${esc(prof.teach)}" placeholder="e.g. Python, C++" /></label>
+              <label class="ex-field">Skills I want to learn<input name="learn" class="inline-select" value="${esc(prof.learn)}" placeholder="e.g. HTML, Calculus" /></label>
+              <label class="ex-field">Level<select name="level" class="inline-select">${["Beginner", "Intermediate", "Advanced"].map((l) => `<option value="${l}" ${prof.level === l ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+              <label class="ex-field">Free time<input name="freeTime" class="inline-select" value="${esc(prof.freeTime)}" placeholder="e.g. Mon/Wed evenings" /></label>
+              <label class="ex-field">Phone (optional, 10 digits)<input name="phone" class="inline-select" value="${esc(prof.phone)}" placeholder="9876543210" inputmode="numeric" /></label>
+              <label class="ex-field">Gmail / Email (optional)<input name="email" type="email" class="inline-select" value="${esc(prof.email)}" placeholder="name@gmail.com" /></label>
+              <label class="ex-field" style="grid-column:1/-1;">Other contact (optional — Telegram, LinkedIn)<input name="otherContact" class="inline-select" value="${esc(prof.otherContact)}" placeholder="@username or linkedin.com/in/..." /></label>
+              <label class="ss-step" style="grid-column:1/-1;"><input type="checkbox" name="shareContact" ${prof.shareContact ? "checked" : ""} /><span>Share my contact after accept (off by default — never shown publicly or sent to AI)</span></label>
+              <div style="grid-column:1/-1;display:flex;gap:8px;">
+                <button type="submit" class="btn btn-primary">Save Profile</button>
+                ${prof.saved ? `<button type="button" class="btn btn-ghost" data-ss="cancel-profile">Cancel</button>` : ""}
+              </div>
+            </form>`}
         ${aiMatches ? `<div class="ss-item"><strong>AI Match Suggestions</strong>${aiMatches.length ? aiMatches.map((m) => `<div class="muted">• <strong>${esc(m.user)}</strong> (${esc(m.skill)}): ${esc(m.reason)}</div>`).join("") : `<span class="muted">No strong matches found yet.</span>`}</div>` : ""}
       </div>
 
@@ -253,6 +283,8 @@
     message = "";
 
     if (act === "back") { activeSessionId = null; draw(); }
+    else if (act === "edit-profile") { editingProfile = true; message = ""; draw(); }
+    else if (act === "cancel-profile") { editingProfile = false; message = ""; draw(); }
     else if (act === "open-session") { activeSessionId = b.dataset.id; draw(); }
     else if (act === "del-post") { x.skills = x.skills.filter((p) => p.id !== b.dataset.id); saveState(); draw(); }
     else if (act === "request") {
@@ -341,12 +373,29 @@ Return JSON {"questions": [{"q": string, "options": [4 strings], "answer": index
 
     if (e.target.matches("[data-ss-profile]")) {
       e.preventDefault();
+      const phone = String(fd.get("phone") || "").trim();
+      const email = String(fd.get("email") || "").trim();
+      if (phone && !/^\d{10}$/.test(phone)) {
+        message = "Phone number must be exactly 10 digits.";
+        return draw();
+      }
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        message = "Please enter a valid email address.";
+        return draw();
+      }
       x.ssProfiles[me] = {
         teach: String(fd.get("teach") || "").trim(),
         learn: String(fd.get("learn") || "").trim(),
         level: String(fd.get("level") || "Beginner"),
-        freeTime: String(fd.get("freeTime") || "").trim()
+        freeTime: String(fd.get("freeTime") || "").trim(),
+        phone,
+        email,
+        otherContact: String(fd.get("otherContact") || "").trim(),
+        shareContact: fd.get("shareContact") === "on",
+        saved: true
       };
+      editingProfile = false;
+      message = "";
       saveState(); draw();
     } else if (e.target.matches("[data-ss-post]")) {
       e.preventDefault();
