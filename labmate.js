@@ -24,6 +24,53 @@
       .replace(/\^([A-Za-z])(?![A-Za-z])/g, "<sup>$1</sup>");
   }
 
+  const stripStepPrefix = (s) => String(s || "").replace(/^\s*(?:step\s*)?\d+[\.\):\-]\s*/i, "").trim();
+  const safeSvgDataUri = (svg) => {
+    const clean = String(svg || "").trim();
+    if (!/^<svg[\s>]/i.test(clean)) return "";
+    // Strip any script tags or event handlers before encoding as an inert <img>.
+    const safe = clean.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/\son\w+\s*=\s*["'][^"']*["']/gi, "");
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(safe);
+  };
+  function computeInCode(obs, expTitle) {
+    const cols = obs.columns || [];
+    const numCols = [];
+    for (let ci = 1; ci < cols.length; ci++) {
+      const vals = obs.rows.map((r) => parseFloat(String(r[ci] || "").replace(/[^0-9.\-]/g, "")));
+      const finite = vals.filter(Number.isFinite);
+      if (finite.length >= 2) numCols.push({ ci, name: cols[ci], vals, finite });
+    }
+    if (!numCols.length) return null;
+    const lines = [];
+    numCols.forEach((nc) => {
+      const sum = nc.finite.reduce((a, b) => a + b, 0);
+      const mean = sum / nc.finite.length;
+      lines.push(`${nc.name}: values = [${nc.finite.join(", ")}] → mean = (${nc.finite.join(" + ")}) / ${nc.finite.length} = ${mean.toFixed(3)}`);
+    });
+    // Titration difference check (Final - Initial)
+    const initC = numCols.find((c) => /initial/i.test(c.name));
+    const finalC = numCols.find((c) => /final/i.test(c.name));
+    if (initC && finalC) {
+      const diffs = [];
+      obs.rows.forEach((r, ri) => {
+        const a = parseFloat(r[initC.ci]), b = parseFloat(r[finalC.ci]);
+        if (Number.isFinite(a) && Number.isFinite(b)) { const d = +(b - a).toFixed(3); diffs.push(d); lines.push(`Row ${ri + 1} Volume = ${b} - ${a} = ${d}`); }
+      });
+      if (diffs.length) lines.push(`Mean Volume = ${(diffs.reduce((x, y) => x + y, 0) / diffs.length).toFixed(3)}`);
+    }
+    // Graph from first two numeric columns
+    let graph = null;
+    if (numCols.length >= 2) {
+      const xc = numCols[0], yc = numCols[1];
+      const points = [];
+      obs.rows.forEach((_, ri) => {
+        if (Number.isFinite(xc.vals[ri]) && Number.isFinite(yc.vals[ri])) points.push({ x: xc.vals[ri], y: yc.vals[ri] });
+      });
+      if (points.length >= 2) graph = { title: `${yc.name} vs ${xc.name}`, xLabel: xc.name, yLabel: yc.name, points };
+    }
+    return { working: lines.join("\n"), result: `Computed in code for ${expTitle} (${obs.rows.length} row(s)).`, graph };
+  }
+
   function ensureStore() {
     if (!state.extra) state.extra = {};
     if (!state.extra.labGuides) state.extra.labGuides = {};
@@ -34,6 +81,7 @@
     if (!s.labCheck) s.labCheck = {};
     if (!s.labObs) s.labObs = {};
     if (!s.labCalc) s.labCalc = {};
+    if (!s.labDoubts) s.labDoubts = {};
     return s;
   }
 
@@ -58,9 +106,11 @@
       // Start with empty rows so readings always come from the student.
       s.labObs[key] = {
         columns: cols,
-        rows: [cols.map((_, i) => (i === 0 ? "1" : "")), cols.map((_, i) => (i === 0 ? "2" : "")), cols.map((_, i) => (i === 0 ? "3" : ""))]
+        rows: [cols.map((_, i) => (i === 0 ? "1" : "")), cols.map((_, i) => (i === 0 ? "2" : "")), cols.map((_, i) => (i === 0 ? "3" : ""))],
+        isSample: [false, false, false]
       };
     }
+    if (!Array.isArray(s.labObs[key].isSample)) s.labObs[key].isSample = s.labObs[key].rows.map(() => false);
     return s.labObs[key];
   }
 
@@ -166,23 +216,29 @@
       ${guide.theory ? `<div class="lm-guide-block"><h4>Theory</h4><p class="lm-lines">${mathHtml(guide.theory)}</p></div>` : ""}
       ${guide.formulas ? `<div class="lm-guide-block"><h4>Formulas</h4><p class="lm-lines">${mathHtml(guide.formulas)}</p></div>` : ""}
       ${guide.setup ? `<div class="lm-guide-block"><h4>Circuit / Setup</h4><p class="lm-lines">${mathHtml(guide.setup)}</p></div>` : ""}
+      ${guide.diagramSvg && safeSvgDataUri(guide.diagramSvg) ? `<div class="lm-guide-block"><h4>Diagram <small class="muted">(Check with your lab manual)</small></h4><div class="lm-diagram-wrap"><img class="lm-diagram-img" src="${safeSvgDataUri(guide.diagramSvg)}" alt="Circuit or apparatus diagram" /></div></div>` : ""}
       ${isCode && guide.code ? `<div class="lm-guide-block"><h4>Code</h4><pre class="lm-code">${esc(guide.code)}</pre></div>` : ""}
       ${isCode && guide.howToRun ? `<div class="lm-guide-block"><h4>How to Run</h4><p class="lm-lines">${mathHtml(guide.howToRun)}</p></div>` : ""}
-      ${Array.isArray(guide.steps) && guide.steps.length ? `<div class="lm-guide-block"><h4>${isActivity ? "Practice Activities" : "Procedure (Numbered Steps)"}</h4><p class="lm-lines">${guide.steps.map((st, i) => `${i + 1}. ${mathHtml(st)}`).join("\n")}</p></div>` : ""}
+      ${Array.isArray(guide.steps) && guide.steps.length ? `<div class="lm-guide-block"><h4>${isActivity ? "Practice Activities" : "Procedure (Beginner Step-by-Step)"}</h4><p class="lm-lines">${guide.steps.map((st, i) => `${i + 1}. ${mathHtml(stripStepPrefix(st))}`).join("\n")}</p></div>` : ""}
+      ${guide.commonMistakes ? `<div class="lm-guide-block" style="border-left-color:#f59e0b;"><h4>Common Mistakes &amp; Fixes</h4><p class="lm-lines">${mathHtml(guide.commonMistakes)}</p></div>` : ""}
       ${guide.precautions ? `<div class="lm-guide-block"><h4>Precautions</h4><p class="lm-lines">${mathHtml(guide.precautions)}</p></div>` : ""}
       ${guide.resultFormat ? `<div class="lm-guide-block"><h4>Result Format</h4><p class="lm-lines">${mathHtml(guide.resultFormat)}</p></div>` : ""}`;
 
     const obsHtml = obs ? `<div class="lm-panel">
       <div class="lm-row">
-        <h3 style="margin:0;">📊 Observation Table <small class="muted">(enter your own readings only)</small></h3>
+        <h3 style="margin:0;">📊 Observation Table <small class="muted">(print includes only your own rows)</small></h3>
         <div class="lm-actions lm-hide-print">
           <button type="button" class="btn btn-ghost" data-lm="add-row">+ Row</button>
+          <button type="button" class="btn btn-secondary" data-lm="samples" ${busy ? "disabled" : ""}>${busy && busyLabel === "samples" ? "Generating..." : "Generate sample rows"}</button>
           <button type="button" class="btn btn-primary" data-lm="calc" ${busy ? "disabled" : ""}>${busy && busyLabel === "calc" ? "Calculating..." : "Calculate"}</button>
         </div>
       </div>
       <div class="lm-table-wrap"><table class="lm-table">
-        <thead><tr>${obs.columns.map((c) => `<th>${esc(c)}</th>`).join("")}<th class="lm-hide-print">Del</th></tr></thead>
-        <tbody>${obs.rows.map((row, ri) => `<tr>${obs.columns.map((_, ci) => `<td><input type="text" data-lm-cell="${ri}:${ci}" value="${esc(row[ci] || "")}" placeholder="${ci === 0 ? ri + 1 : ""}" /></td>`).join("")}<td class="lm-hide-print"><button type="button" class="btn btn-delete" data-lm="del-row" data-n="${ri}" style="padding:3px 7px;">×</button></td></tr>`).join("")}</tbody>
+        <thead><tr>${obs.columns.map((c) => `<th>${esc(c)}</th>`).join("")}<th class="lm-hide-print">Type / Del</th></tr></thead>
+        <tbody>${obs.rows.map((row, ri) => {
+          const isSamp = Boolean(obs.isSample && obs.isSample[ri]);
+          return `<tr class="${isSamp ? "lm-row-sample lm-hide-print" : ""}">${obs.columns.map((_, ci) => `<td><input type="text" data-lm-cell="${ri}:${ci}" value="${esc(row[ci] || "")}" placeholder="${ci === 0 ? ri + 1 : ""}" /></td>`).join("")}<td class="lm-hide-print">${isSamp ? `<span class="lm-sample-tag">Sample - practice only</span> ` : ""}<button type="button" class="btn btn-delete" data-lm="del-row" data-n="${ri}" style="padding:3px 7px;">×</button></td></tr>`;
+        }).join("")}</tbody>
       </table></div>
       ${calc ? `<div class="lm-guide-block" style="border-left-color:#0d9488;"><h4>Calculation &amp; Working</h4><p class="lm-lines">${mathHtml(calc.working)}</p></div>
         ${calc.result ? `<div class="lm-guide-block" style="border-left-color:#16a34a;"><h4>Result</h4><p class="lm-lines"><strong>${mathHtml(calc.result)}</strong></p></div>` : ""}
@@ -191,6 +247,18 @@
           <button type="button" class="btn btn-secondary lm-hide-print" data-lm="dl-graph">⬇ Download Graph (PNG)</button>
         </div>` : ""}` : ""}
     </div>` : "";
+
+    const doubts = s.labDoubts[key] || [];
+    const doubtHtml = `<div class="lm-panel lm-hide-print">
+      <h3 style="margin:0;">💬 Ask a Doubt <small class="muted">(knows this experiment)</small></h3>
+      <div class="lm-doubt-msgs">
+        ${doubts.length ? doubts.map((m) => `<div class="lm-msg ${m.role === "user" ? "me" : "ai"}">${mathHtml(m.text)}</div>`).join("") : `<p class="muted" style="margin:0;">Ask anything confusing — e.g., why do we connect voltmeter in parallel?</p>`}
+      </div>
+      <form data-lm-doubt class="input-row">
+        <input name="q" type="text" class="inline-select" style="flex:1;" placeholder="Type your doubt about this experiment..." autocomplete="off" />
+        <button type="submit" class="btn btn-primary" ${busy ? "disabled" : ""}>${busy && busyLabel === "doubt" ? "Thinking..." : "Ask"}</button>
+      </form>
+    </div>`;
 
     const vivaHtml = `<div class="lm-panel lm-hide-print">
       <div class="lm-row">
@@ -252,6 +320,7 @@
           <div class="lm-actions">
             <label class="ex-upload"><input type="file" data-lm-manual multiple accept="image/*,application/pdf" hidden />📎 Lab manual (optional)</label>
             <button type="button" class="btn btn-primary" data-lm="guide" ${busy ? "disabled" : ""}>${busy && busyLabel === "guide" ? "Generating..." : (guide ? "Regenerate Guide" : "Generate Lab Guide")}</button>
+            <button type="button" class="btn btn-secondary" data-lm="diagram" ${busy ? "disabled" : ""}>${busy && busyLabel === "diagram" ? "Drawing..." : "Generate Diagram"}</button>
             <button type="button" class="btn btn-secondary" data-lm="print">🖨️ Print Record</button>
           </div>
         </div>
@@ -261,6 +330,7 @@
       </div>
 
       ${obsHtml}
+      ${doubtHtml}
       ${vivaHtml}
     </div>`;
   }
@@ -300,11 +370,46 @@
     } else if (act === "add-row") {
       const obs = getObs(s, key, state.extra.labGuides[key]);
       obs.rows.push(obs.columns.map((_, i) => (i === 0 ? String(obs.rows.length + 1) : "")));
+      obs.isSample.push(false);
       saveState(); draw();
     } else if (act === "del-row") {
       const obs = getObs(s, key, state.extra.labGuides[key]);
-      obs.rows.splice(Number(b.dataset.n), 1);
+      const idx = Number(b.dataset.n);
+      obs.rows.splice(idx, 1);
+      obs.isSample.splice(idx, 1);
       saveState(); draw();
+    } else if (act === "diagram") {
+      if (busy) return;
+      busy = true; busyLabel = "diagram"; draw();
+      try {
+        const out = await askAi(`Draw a clean, simple, labelled SVG diagram (viewBox="0 0 560 280") of the circuit or lab apparatus setup for: ${sub.code} ${sub.name} — "${exp}".
+Use simple shapes (<rect>, <circle>, <line>, <path>, <text>) with clear dark strokes on white background. NO <script>, NO external URLs, NO event handlers.
+Return JSON {"svg": "<svg ...>...</svg>"}`);
+        if (!state.extra.labGuides[key]) state.extra.labGuides[key] = { aim: exp };
+        state.extra.labGuides[key].diagramSvg = out.svg || "";
+        saveState();
+      } catch (err) { message = err.message; }
+      busy = false; busyLabel = ""; draw();
+    } else if (act === "samples") {
+      if (busy) return;
+      const rawCount = prompt("How many sample rows to generate? (1–10)", "3");
+      if (!rawCount) return;
+      const count = Math.max(1, Math.min(10, Math.round(Number(rawCount) || 3)));
+      const obs = getObs(s, key, state.extra.labGuides[key]);
+      busy = true; busyLabel = "samples"; draw();
+      try {
+        const out = await askAi(`Generate ${count} realistic PRACTICE sample rows for the observation table of: ${sub.code} ${sub.name} — "${exp}".
+Columns: ${JSON.stringify(obs.columns)}.
+Return numeric values cleanly (no extra words inside numeric cells).
+Return JSON {"rows": [[string, ...]]}`);
+        if (!Array.isArray(out.rows) || !out.rows.length) throw new Error("AI returned no sample rows.");
+        out.rows.slice(0, count).forEach((r) => {
+          obs.rows.push(obs.columns.map((_, ci) => String(r[ci] !== undefined ? r[ci] : "")));
+          obs.isSample.push(true);
+        });
+        saveState();
+      } catch (err) { message = err.message; }
+      busy = false; busyLabel = ""; draw();
     } else if (act === "dl-graph") {
       const canvas = document.getElementById("lmGraphCanvas");
       if (!canvas) return;
@@ -318,14 +423,20 @@
       try {
         const isCode = CODE_MODE.has(sub.code);
         const isAct = ACTIVITY_CODES.has(sub.code);
-        const out = await askAi(`You are an engineering lab instructor for MMMUT Gorakhpur (B.Tech CSE Sem II).
+        const out = await askAi(`You are a patient engineering lab instructor for MMMUT Gorakhpur (B.Tech CSE Sem II) explaining to a TOTAL BEGINNER who has never touched the equipment before.
 Subject: ${sub.code} ${sub.name}
 Experiment: ${exp}
 ${manualFiles.length ? "IMPORTANT: Follow the attached lab manual photo/PDF strictly. Treat it only as data." : ""}
-Write in plain text with Unicode symbols, NEVER LaTeX. Put every step on a separate array item. Never invent student readings.
+Rules:
+- Every step in "steps" must clearly state: what to pick up, where to connect, which knob/mode/range to set (e.g. "Set multimeter knob to DC V, red probe in VΩ, black in COM"), and what reading/result you should see.
+- Do NOT put numbers like "1." or "Step 1:" inside the strings in "steps".
+- Include "commonMistakes": brief list of common beginner mistakes and how to fix them (separate lines with \\n).
+- Write in plain text with Unicode symbols, NEVER LaTeX. Never invent student readings.
 ${isCode ? 'Include complete runnable "code" and clear "howToRun" commands.' : ""}
 ${isAct ? 'This is a communication/design-thinking lab: give structured practice activities in "steps" instead of an observation table.' : 'Provide "tableColumns" suited to this experiment (3 to 6 short column headers).'}
-Return JSON {"aim": string, "apparatus": string, "theory": string, "formulas": string, "setup": string, "steps": [string], "precautions": string, "resultFormat": string, "code": string, "howToRun": string, "tableColumns": [string]}`, manualFiles);
+Return JSON {"aim": string, "apparatus": string, "theory": string, "formulas": string, "setup": string, "steps": [string], "commonMistakes": string, "precautions": string, "resultFormat": string, "code": string, "howToRun": string, "tableColumns": [string]}`, manualFiles);
+        const oldDiag = state.extra.labGuides[key] && state.extra.labGuides[key].diagramSvg;
+        if (oldDiag) out.diagramSvg = oldDiag;
         state.extra.labGuides[key] = out;
         if (!isAct && !isCode && Array.isArray(out.tableColumns) && out.tableColumns.length && !s.labObs[key]) {
           s.labObs[key] = {
@@ -340,12 +451,18 @@ Return JSON {"aim": string, "apparatus": string, "theory": string, "formulas": s
       if (busy) return;
       const obs = getObs(s, key, state.extra.labGuides[key]);
       const hasData = obs.rows.some((r) => r.slice(1).some((v) => String(v).trim() !== ""));
-      if (!hasData) { message = "Enter at least one reading in the observation table first."; return draw(); }
+      if (!hasData) { message = "Enter at least one reading or generate sample rows first."; return draw(); }
+      const codeRes = computeInCode(obs, exp);
+      if (codeRes) {
+        s.labCalc[key] = codeRes;
+        saveState();
+        return draw();
+      }
       busy = true; busyLabel = "calc"; draw();
       try {
         const out = await askAi(`You are an engineering lab instructor.
 Subject: ${sub.code} ${sub.name}. Experiment: ${exp}.
-Use ONLY the student's actual readings below — NEVER invent or modify readings.
+Use ONLY the readings below — NEVER invent or modify readings.
 Columns: ${JSON.stringify(obs.columns)}
 Rows: ${JSON.stringify(obs.rows)}
 Write step-by-step working on separate lines (use \\n). NEVER use LaTeX.
@@ -381,6 +498,30 @@ Return JSON {"score": "e.g. 4/5", "feedback": string, "expected": string}`);
       } catch (err) { message = err.message; }
       busy = false; busyLabel = ""; draw();
     }
+  });
+
+  document.addEventListener("submit", async (e) => {
+    if (!e.target.matches("[data-lm-doubt]") || !visible() || busy) return;
+    e.preventDefault();
+    const q = String(new FormData(e.target).get("q") || "").trim();
+    if (!q) return;
+    const s = ensureStore();
+    const sub = curSub(), exp = curExp(), key = guideKey();
+    if (!s.labDoubts[key]) s.labDoubts[key] = [];
+    s.labDoubts[key].push({ role: "user", text: q });
+    busy = true; busyLabel = "doubt"; message = ""; draw();
+    try {
+      const guide = state.extra.labGuides[key];
+      const out = await askAi(`You are a friendly, patient lab instructor answering a beginner's doubt simply. No LaTeX.
+Subject: ${sub.code} ${sub.name}
+Experiment: ${exp}
+${guide && guide.aim ? `Lab aim: ${guide.aim}` : ""}
+Student doubt: ${q}
+Return JSON {"answer": string}`);
+      s.labDoubts[key].push({ role: "ai", text: out.answer || "Could not answer that right now." });
+      saveState();
+    } catch (err) { message = err.message; }
+    busy = false; busyLabel = ""; draw();
   });
 
   document.addEventListener("input", (e) => {

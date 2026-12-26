@@ -122,6 +122,16 @@
   border: 1px solid var(--border);
   background: #ffffff;
 }
+.lm-sample-tag { display: inline-block; font-size: 0.7rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: #fef3c7; color: #92400e; white-space: nowrap; }
+.lm-row-sample td { background: rgba(245, 158, 11, 0.08); }
+.lm-diagram-wrap { display: flex; flex-direction: column; gap: 8px; }
+.lm-diagram-img { max-width: 100%; border-radius: 10px; border: 1px solid var(--border); background: #fff; padding: 6px; }
+.lm-doubt-msgs { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
+.lm-msg { padding: 9px 12px; border-radius: 10px; font-size: 0.88rem; line-height: 1.5; white-space: pre-line; border: 1px solid var(--border); }
+.lm-msg.me { background: #eff6ff; border-color: #bfdbfe; align-self: flex-end; max-width: 85%; color: #0b1f3a; }
+.lm-msg.ai { background: var(--surface-alt); align-self: flex-start; max-width: 92%; color: var(--text); }
+body.dark .lm-sample-tag { background: #78350f; color: #fef3c7; }
+body.dark .lm-msg.me { background: #1e3a5f; border-color: #3b82f6; color: #f1f5f9; }
 
 .lm-viva-box {
   padding: 14px;
