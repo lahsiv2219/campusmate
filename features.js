@@ -175,6 +175,14 @@
   setup("staffView", "data-staff-tab", STAFF_TABS);
   setup("adminView", "data-admin-tab", ADMIN_TABS);
 
+  const studentBar = document.querySelector("#studentView .tabs");
+  if (studentBar) {
+    ["active", "mess", "attendance", "rooms", "skills", "exams", "labs", "rewards", "records", "completed"].forEach((k) => {
+      const btn = studentBar.querySelector(`[data-tab="${k}"]`);
+      if (btn) studentBar.appendChild(btn);
+    });
+  }
+
   const coming = document.querySelector(".coming-section");
   if (coming) coming.remove();
 
