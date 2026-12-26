@@ -14,6 +14,12 @@ const DEPTS = ["Electrical", "Plumbing", "IT", "Cleaning", "Mess", "General"];
 const PRIORITIES = ["High", "Medium", "Low"];
 const PRIORITY_XP = { High: 30, Medium: 20, Low: 10 };
 const MEAL_XP = { lunch: 10, dinner: 10, breakfast: 5, snacks: 5 };
+const MEAL_LIST = [
+  { key: "breakfast", label: "Breakfast" },
+  { key: "lunch", label: "Lunch" },
+  { key: "snacks", label: "Evening Snacks" },
+  { key: "dinner", label: "Dinner" }
+];
 
 const state = loadState();
 let currentTab = "active";
@@ -89,10 +95,64 @@ function renderMessHeadcount(targetId, dateBadgeId) {
 
 function getProgress(username) {
   if (!state.userProgress) state.userProgress = {};
-  if (!state.userProgress[username]) state.userProgress[username] = { xp: 0, ticks: {}, mess: {}, messXpAwarded: {} };
+  if (!state.userProgress[username]) state.userProgress[username] = { xp: 0, ticks: {}, mess: {}, messXpAwarded: {}, messRatings: {} };
   if (!state.userProgress[username].mess) state.userProgress[username].mess = {};
   if (!state.userProgress[username].messXpAwarded) state.userProgress[username].messXpAwarded = {};
+  if (!state.userProgress[username].messRatings) state.userProgress[username].messRatings = {};
   return state.userProgress[username];
+}
+
+function renderMenuAndRatingsStaffAdmin(editorId, ratingsId) {
+  const dateKey = getTomorrowKey();
+  if (!state.messMenu) state.messMenu = {};
+  const menu = state.messMenu[dateKey] || {};
+  const editor = document.getElementById(editorId);
+  if (editor) {
+    editor.innerHTML = `<h3 class="mini-title">Daily Menu (${esc(dateKey)})</h3>` +
+      MEAL_LIST.map((m) => `
+        <div class="input-row">
+          <span class="tag" style="min-width:120px;text-align:center;">${esc(m.label)}</span>
+          <input type="text" class="inline-select" style="flex:1;" data-menu-meal="${m.key}" value="${esc(menu[m.key] || "")}" placeholder="Enter ${esc(m.label)} menu" />
+        </div>`).join("") +
+      `<div><button type="button" class="btn btn-secondary" data-save-menu="${esc(editorId)}">Save Menu</button></div>`;
+  }
+  const rView = document.getElementById(ratingsId);
+  if (rView) {
+    const students = (state.users || []).filter((u) => u.role === "student");
+    rView.innerHTML = `<h3 class="mini-title">Average Ratings &amp; Comments (${esc(dateKey)})</h3>` +
+      MEAL_LIST.map((m) => {
+        const entries = students.map((s) => {
+          const p = state.userProgress && state.userProgress[s.username];
+          const r = p && p.messRatings && p.messRatings[dateKey] && p.messRatings[dateKey][m.key];
+          return r && r.stars ? { user: s.username, stars: r.stars, comment: r.comment || "" } : null;
+        }).filter(Boolean);
+        const avg = entries.length ? (entries.reduce((sum, e) => sum + e.stars, 0) / entries.length).toFixed(1) : "—";
+        const comments = entries.filter((e) => e.comment).map((e) => `<div class="muted">${esc(e.user)} (${e.stars}★): ${esc(e.comment)}</div>`).join("");
+        return `<div class="item"><div class="item-actions"><strong>${esc(m.label)}</strong><span class="tag tag-deadline">Avg: ${avg} (${entries.length})</span></div>${comments || `<span class="muted">No comments yet.</span>`}</div>`;
+      }).join("");
+  }
+}
+
+function renderStudentMenuAndRatings(prog, dateKey) {
+  const box = document.getElementById("studentMenuRatings");
+  if (!box) return;
+  const menu = (state.messMenu && state.messMenu[dateKey]) || {};
+  const myRatings = prog.messRatings[dateKey] || {};
+  box.innerHTML = `<h3 class="mini-title">Daily Menu &amp; Rate Meals (${esc(dateKey)})</h3>` +
+    MEAL_LIST.map((m) => {
+      const r = myRatings[m.key] || {};
+      return `<div class="item">
+        <div class="item-actions"><strong>${esc(m.label)}</strong><span class="muted">${esc(menu[m.key] || "Menu not set yet")}</span></div>
+        <div class="admin-controls">
+          <select class="inline-select" data-rate-meal="${m.key}" aria-label="Rate ${esc(m.label)}">
+            <option value="">Rate 1–5★</option>
+            ${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${Number(r.stars) === n ? "selected" : ""}>${n} ★</option>`).join("")}
+          </select>
+          <input type="text" class="inline-select" style="flex:1;" data-rate-comment="${m.key}" value="${esc(r.comment || "")}" placeholder="Optional comment" />
+          <button type="button" class="btn btn-secondary" data-save-rating="${m.key}">Save Rating</button>
+        </div>
+      </div>`;
+    }).join("");
 }
 
 function loadState() {
@@ -577,8 +637,8 @@ function render() {
   adminView.hidden = user.role !== "admin";
   xpPill.hidden = user.role !== "student";
 
-  if (user.role === "staff") { renderStaff(); renderMessHeadcount("staffMessHeadcount", "staffMessDate"); return; }
-  if (user.role === "admin") { renderAdmin(); renderMessHeadcount("adminMessHeadcount", "adminMessDate"); return; }
+  if (user.role === "staff") { renderStaff(); renderMessHeadcount("staffMessHeadcount", "staffMessDate"); renderMenuAndRatingsStaffAdmin("staffMenuEditor", "staffRatingsView"); return; }
+  if (user.role === "admin") { renderAdmin(); renderMessHeadcount("adminMessHeadcount", "adminMessDate"); renderMenuAndRatingsStaffAdmin("adminMenuEditor", "adminRatingsView"); return; }
 
   const me = user.username;
   const prog = getProgress(me);
@@ -748,6 +808,7 @@ function render() {
     if (messStatus) {
       messStatus.textContent = `XP earned for ${d}: ${earned} (max 2 highest-value meals).`;
     }
+    renderStudentMenuAndRatings(prog, d);
   }
 }
 
@@ -950,6 +1011,45 @@ document.addEventListener("click", (e) => {
   const delBtn = e.target.closest("[data-delete-notice]");
   if (delBtn) {
     state.notices = state.notices.filter((n) => n.id !== delBtn.dataset.deleteNotice);
+    saveState();
+    render();
+    return;
+  }
+  const reportFoodBtn = document.getElementById("reportFoodIssueBtn");
+  if (e.target === reportFoodBtn) {
+    currentTab = "active";
+    render();
+    inputEl.value = "Mess food issue: ";
+    inputEl.focus();
+    inputEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  const saveMenuBtn = e.target.closest("[data-save-menu]");
+  if (saveMenuBtn) {
+    const editor = document.getElementById(saveMenuBtn.dataset.saveMenu);
+    const dateKey = getTomorrowKey();
+    if (!state.messMenu) state.messMenu = {};
+    const entry = {};
+    editor.querySelectorAll("[data-menu-meal]").forEach((inp) => { entry[inp.dataset.menuMeal] = inp.value.trim(); });
+    state.messMenu[dateKey] = entry;
+    addLog("Mess menu", `Updated menu for ${dateKey}`, `Saved by ${state.currentUser.role}.`);
+    saveState();
+    render();
+    return;
+  }
+  const saveRateBtn = e.target.closest("[data-save-rating]");
+  if (saveRateBtn) {
+    const me = state.currentUser && state.currentUser.username;
+    const meal = saveRateBtn.dataset.saveRating;
+    const dateKey = (messDateInput && messDateInput.value) || getTomorrowKey();
+    const sel = document.querySelector(`[data-rate-meal="${meal}"]`);
+    const com = document.querySelector(`[data-rate-comment="${meal}"]`);
+    const stars = Number(sel && sel.value);
+    if (!me || !stars) return;
+    const prog = getProgress(me);
+    if (!prog.messRatings[dateKey]) prog.messRatings[dateKey] = {};
+    prog.messRatings[dateKey][meal] = { stars, comment: com ? com.value.trim() : "" };
+    addLog("Mess rating", `${meal} (${stars}★)`, `Saved rating for ${dateKey} (0 XP).`);
     saveState();
     render();
     return;

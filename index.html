@@ -142,8 +142,12 @@
       </div>
       <div class="item-actions" style="margin-top:12px;">
         <span id="messStatus" class="report-count">XP for at most 2 highest-value meals per date.</span>
-        <button type="button" id="saveMessBtn" class="btn btn-secondary">Save</button>
+        <div class="admin-controls">
+          <button type="button" id="reportFoodIssueBtn" class="btn btn-authority">Report food issue</button>
+          <button type="button" id="saveMessBtn" class="btn btn-secondary">Save</button>
+        </div>
       </div>
+      <div id="studentMenuRatings" class="list" style="margin-top:14px;"></div>
     </section>
 
     <section class="coming-section">
@@ -192,6 +196,8 @@
           <span id="staffMessDate" class="tag tag-deadline"></span>
         </div>
         <div id="staffMessHeadcount" class="mess-grid"></div>
+        <div id="staffMenuEditor" class="list" style="margin-top:14px;"></div>
+        <div id="staffRatingsView" class="list" style="margin-top:14px;"></div>
       </section>
     </div>
 
@@ -229,6 +235,8 @@
           <span id="adminMessDate" class="tag tag-deadline"></span>
         </div>
         <div id="adminMessHeadcount" class="mess-grid"></div>
+        <div id="adminMenuEditor" class="list" style="margin-top:14px;"></div>
+        <div id="adminRatingsView" class="list" style="margin-top:14px;"></div>
       </section>
     </div>
   </main>
