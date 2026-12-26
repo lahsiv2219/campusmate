@@ -53,6 +53,15 @@
             <option value="admin">Admin</option>
           </select>
           <select id="authCode" aria-label="Role code" hidden></select>
+          <select id="authDept" aria-label="Staff department" hidden>
+            <option value="">Select Department</option>
+            <option value="Electrical">Electrical</option>
+            <option value="Plumbing">Plumbing</option>
+            <option value="IT">IT</option>
+            <option value="Cleaning">Cleaning</option>
+            <option value="Mess">Mess</option>
+            <option value="General">General</option>
+          </select>
         </div>
         <button type="submit" id="authSubmitBtn" class="btn btn-primary">Login</button>
         <p id="authError" class="error-msg" role="alert"></p>
@@ -193,9 +202,24 @@
     </div>
 
     <div id="staffView" hidden>
+      <div id="staffDeptPrompt" class="card hero-input" hidden>
+        <h2 class="role-title">Select your Department</h2>
+        <p class="subtitle auth-note">Choose your department to continue (required for Staff accounts).</p>
+        <div class="input-row">
+          <select id="staffPickDept" class="inline-select" style="flex:1;">
+            <option value="Electrical">Electrical</option>
+            <option value="Plumbing">Plumbing</option>
+            <option value="IT">IT</option>
+            <option value="Cleaning">Cleaning</option>
+            <option value="Mess">Mess</option>
+            <option value="General">General</option>
+          </select>
+          <button type="button" id="saveStaffDeptBtn" class="btn btn-primary">Continue</button>
+        </div>
+      </div>
       <div class="tabs" role="tablist" aria-label="Staff view">
         <button type="button" class="tab active" data-staff-tab="main">Complaints &amp; Notices</button>
-        <button type="button" class="tab" data-staff-tab="mess">Mess</button>
+        <button type="button" id="staffMessTabBtn" class="tab" data-staff-tab="mess">Mess</button>
       </div>
       <div id="staffMainView">
       <section class="card hero-input">
@@ -251,7 +275,6 @@
         <section class="card">
           <div class="card-head">
             <h2><span class="sec-icon" aria-hidden="true">🛠️</span>All Complaints</h2>
-            <button type="button" id="adminSimulateBtn" class="btn btn-secondary">Simulate 2 days</button>
           </div>
           <div id="adminComplaintsList" class="list"></div>
         </section>

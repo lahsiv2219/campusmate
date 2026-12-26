@@ -65,6 +65,7 @@ const authUser = document.getElementById("authUser");
 const authPass = document.getElementById("authPass");
 const authRole = document.getElementById("authRole");
 const authCode = document.getElementById("authCode");
+const authDept = document.getElementById("authDept");
 const authError = document.getElementById("authError");
 const logoutBtn = document.getElementById("logoutBtn");
 const staffNoticeForm = document.getElementById("staffNoticeForm");
@@ -73,7 +74,10 @@ const staffNoticeError = document.getElementById("staffNoticeError");
 const adminNoticeForm = document.getElementById("adminNoticeForm");
 const adminNoticeInput = document.getElementById("adminNoticeInput");
 const adminNoticeError = document.getElementById("adminNoticeError");
-const adminSimulateBtn = document.getElementById("adminSimulateBtn");
+const staffDeptPrompt = document.getElementById("staffDeptPrompt");
+const staffPickDept = document.getElementById("staffPickDept");
+const saveStaffDeptBtn = document.getElementById("saveStaffDeptBtn");
+const staffMessTabBtn = document.getElementById("staffMessTabBtn");
 const messDateInput = document.getElementById("messDate");
 const saveMessBtn = document.getElementById("saveMessBtn");
 const messStatus = document.getElementById("messStatus");
@@ -201,6 +205,7 @@ function loadState() {
         if (!Array.isArray(c.reporters)) c.reporters = [];
         if (!Array.isArray(c.studentConfirmed)) c.studentConfirmed = [];
         if (!Array.isArray(c.xpAwardedTo)) c.xpAwardedTo = c.xpAwarded ? [...c.reporters] : [];
+        if (!c.createdAt) c.createdAt = Date.now();
       });
       (saved.notices || []).forEach((n) => (n.tasks || []).forEach((t) => {
         if (t.done && t.awarded === undefined) t.awarded = true;
@@ -324,11 +329,11 @@ function routeInput(rawText) {
   }
 
   const deptRules = [
-    { dept: "Electrical", re: /\b(fan|light|bulb|switch|socket|wire|power|spark|sparking|ac|heater|short circuit)\b/i },
+    { dept: "Electrical", re: /\b(fan|light|bulb|switch|socket|wire|wiring|power|spark|sparking|ac|heater|short circuit)\b/i },
     { dept: "Plumbing", re: /\b(water|pipe|tap|leak|leaking|sink|flush|toilet|drain|shower)\b/i },
     { dept: "IT", re: /\b(wifi|wi-fi|internet|network|lan|router|projector|pc|computer|printer|portal)\b/i },
-    { dept: "Cleaning", re: /\b(dirty|clean|trash|garbage|sweep|mop|washroom|dust|smell|insect)\b/i },
-    { dept: "Mess", re: /\b(mess|food|meal|breakfast|lunch|dinner|plate|hygiene|canteen)\b/i }
+    { dept: "Mess", re: /\b(mess|food|meal|breakfast|lunch|dinner|snacks?|rice|curry|dal|roti|chapati|sabzi|cooked|uncooked|plate|hygiene|canteen|spoiled|stale|rotten|poisoning)\b/i },
+    { dept: "Cleaning", re: /\b(dirty|clean|trash|garbage|sweep|mop|washroom|dust|smell|insects?)\b/i }
   ];
   const deptMatch = deptRules.find((r) => r.re.test(lower));
   const department = deptMatch ? deptMatch.dept : "General";
@@ -411,7 +416,8 @@ function handleSubmit(e) {
       xpAwarded: false,
       beforePhoto: pendingBeforePhoto,
       afterPhoto: null,
-      createdDay: state.day
+      createdDay: state.day,
+      createdAt: Date.now()
     };
     state.complaints.unshift(created);
     addLog("Action", "Complaint created", pendingBeforePhoto ? "Saved with before photo. XP awarded once staff resolves." : "New complaint saved. XP awarded once staff resolves.");
@@ -452,28 +458,28 @@ function postNotice(rawInput, errTarget) {
   render();
 }
 
-function simulateTwoDays() {
-  state.day += 2;
-  let changed = 0;
+function autoEscalate48h() {
+  const FORTY_EIGHT_HOURS = 48 * 60 * 60 * 1000;
+  const now = Date.now();
+  let changed = false;
   state.complaints.forEach((c) => {
     if (c.status !== "open") return;
-    changed += 1;
+    const base = c.lastEscalatedAt || c.createdAt || now;
+    if (now - base < FORTY_EIGHT_HOURS) return;
+    changed = true;
+    c.lastEscalatedAt = now;
     if (c.priority === "Low") {
       c.priority = "Medium";
-      addLog("Escalation (Day " + state.day + ")", c.text, "Unresolved for 2 days: Low -> Medium.");
+      addLog("Auto-escalation (48h)", c.text, "Unresolved for 48 hours: Low -> Medium.");
     } else if (c.priority === "Medium") {
       c.priority = "High";
-      addLog("Escalation (Day " + state.day + ")", c.text, "Unresolved for 2 days: Medium -> High.");
+      addLog("Auto-escalation (48h)", c.text, "Unresolved for 48 hours: Medium -> High.");
     } else {
       c.escalated = true;
-      addLog("Escalation (Day " + state.day + ")", c.text, "Already High priority & unresolved: flagged as Escalated.");
+      addLog("Auto-escalation (48h)", c.text, "Unresolved for 48 hours at High priority: flagged as Escalated.");
     }
   });
-  if (!changed) {
-    addLog("Simulate 2 days", `Moved to Day ${state.day}`, "No open complaints to escalate.");
-  }
-  saveState();
-  render();
+  if (changed) saveState();
 }
 
 function resolveComplaint(id) {
@@ -590,6 +596,7 @@ function populateCodeOptions() {
   const codes = ROLE_CODES[authRole.value] || [];
   authCode.innerHTML = codes.map((c) => `<option value="${c}">${c}</option>`).join("");
   authCode.hidden = authMode !== "signup" || codes.length === 0;
+  if (authDept) authDept.hidden = authMode !== "signup" || authRole.value !== "staff";
 }
 
 function renderAuth() {
@@ -602,7 +609,8 @@ function renderAuth() {
 }
 
 function renderStaff() {
-  const open = state.complaints.filter((c) => c.status === "open");
+  const myDept = state.currentUser && state.currentUser.department;
+  const open = state.complaints.filter((c) => c.status === "open" && (!myDept || c.department === myDept));
   document.getElementById("staffComplaintCount").textContent = open.length;
   document.getElementById("staffComplaintsList").innerHTML = open.length ? open.map((c) => `
     <div class="item">
@@ -686,7 +694,9 @@ function render() {
   authView.hidden = true;
   userBar.hidden = false;
   const roleLabel = user.role.charAt(0).toUpperCase() + user.role.slice(1);
-  document.getElementById("userBadge").textContent = `${user.username} (${roleLabel})`;
+  document.getElementById("userBadge").textContent = user.role === "staff" && user.department
+    ? `${user.username} (${roleLabel} · ${user.department})`
+    : `${user.username} (${roleLabel})`;
 
   studentView.hidden = user.role !== "student";
   staffView.hidden = user.role !== "staff";
@@ -694,11 +704,18 @@ function render() {
   xpPill.hidden = user.role !== "student";
 
   if (user.role === "staff") {
+    const needsDept = !user.department;
+    if (staffDeptPrompt) staffDeptPrompt.hidden = !needsDept;
+    const isMessStaff = user.department === "Mess";
+    if (staffMessTabBtn) staffMessTabBtn.hidden = !isMessStaff;
+    if (!isMessStaff && staffTab === "mess") staffTab = "main";
     document.querySelectorAll("[data-staff-tab]").forEach((b) => b.classList.toggle("active", b.dataset.staffTab === staffTab));
-    document.getElementById("staffMainView").hidden = staffTab !== "main";
-    document.getElementById("staffMessView").hidden = staffTab !== "mess";
-    if (staffTab === "mess") { renderMessHeadcount("staffMessHeadcount", "staffMessDate"); renderMenuAndRatingsStaffAdmin("staffMenuEditor", "staffRatingsView"); }
-    else renderStaff();
+    document.getElementById("staffMainView").hidden = needsDept || staffTab !== "main";
+    document.getElementById("staffMessView").hidden = needsDept || !isMessStaff || staffTab !== "mess";
+    if (!needsDept) {
+      if (staffTab === "mess" && isMessStaff) { renderMessHeadcount("staffMessHeadcount", "staffMessDate"); renderMenuAndRatingsStaffAdmin("staffMenuEditor", "staffRatingsView"); }
+      else renderStaff();
+    }
     return;
   }
   if (user.role === "admin") {
@@ -910,7 +927,17 @@ function render() {
 }
 
 form.addEventListener("submit", handleSubmit);
-adminSimulateBtn.addEventListener("click", simulateTwoDays);
+if (saveStaffDeptBtn) {
+  saveStaffDeptBtn.addEventListener("click", () => {
+    const dept = staffPickDept.value;
+    if (!state.currentUser || !dept) return;
+    state.currentUser.department = dept;
+    const u = state.users.find((x) => x.username.toLowerCase() === state.currentUser.username.toLowerCase());
+    if (u) u.department = dept;
+    saveState();
+    render();
+  });
+}
 messDateInput.addEventListener("change", render);
 saveMessBtn.addEventListener("click", () => {
   const me = state.currentUser && state.currentUser.username;
@@ -958,12 +985,17 @@ authForm.addEventListener("submit", (e) => {
       authError.textContent = `Select a valid code for ${role}.`;
       return;
     }
+    const department = role === "staff" ? (authDept && authDept.value) : null;
+    if (role === "staff" && !department) {
+      authError.textContent = "Please select your Staff department.";
+      return;
+    }
     if (state.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
       authError.textContent = "Username already exists. Try logging in.";
       return;
     }
-    state.users.push({ username, password, role });
-    state.currentUser = { username, role };
+    state.users.push({ username, password, role, department });
+    state.currentUser = { username, role, department };
     lastXp = getProgress(username).xp;
   } else {
     const found = state.users.find((u) => u.username.toLowerCase() === username.toLowerCase() && u.password === password);
@@ -971,7 +1003,7 @@ authForm.addEventListener("submit", (e) => {
       authError.textContent = "Wrong username or password.";
       return;
     }
-    state.currentUser = { username: found.username, role: found.role };
+    state.currentUser = { username: found.username, role: found.role, department: found.department || null };
     lastXp = getProgress(found.username).xp;
   }
   authError.textContent = "";
@@ -1207,4 +1239,5 @@ document.addEventListener("change", (e) => {
   }
 });
 
+autoEscalate48h();
 render();
