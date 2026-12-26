@@ -3,7 +3,43 @@
 (function () {
   const ACTIVITY_CODES = new Set(["BHS-152", "BCS-162"]);
   const CODE_MODE = new Set(["BCS-161"]);
-  const GUIDE_VERSION = 2;
+  const GUIDE_VERSION = 3;
+
+  const SYMBOL_INFO = {
+    "Vs (V)": "Source voltage — voltage given by the DC power supply — volt (V). Measure across power supply terminals with voltmeter (DC V mode).",
+    "V1 (V)": "Voltage drop across resistor 1 — volt (V). Measure in parallel across R1.",
+    "V2 (V)": "Voltage drop across resistor 2 — volt (V). Measure in parallel across R2.",
+    "V1+V2 (V)": "Sum of voltage drops across R1 and R2 — volt (V). Calculated by code.",
+    "KVL Err %": "Kirchhoff's Voltage Law percentage error between V1+V2 and Vs — percent (%).",
+    "I (A)": "Total circuit current — ampere (A). Measure in series with the supply.",
+    "I1 (A)": "Branch 1 current — ampere (A). Measure in series in branch 1.",
+    "I2 (A)": "Branch 2 current — ampere (A). Measure in series in branch 2.",
+    "I1+I2 (A)": "Sum of branch currents — ampere (A). Calculated by code.",
+    "KCL Err %": "Kirchhoff's Current Law percentage error between I1+I2 and I — percent (%).",
+    "RL (Ω)": "Load resistance — adjustable resistor value — ohm (Ω). Read dial or measure disconnected with ohmmeter.",
+    "VL (V)": "Load voltage — voltage across RL — volt (V). Measure in parallel across RL.",
+    "IL (A)": "Load current — current flowing through RL — ampere (A). Measure in series with RL.",
+    "PL = VL×IL (W)": "Power delivered to load — watt (W). Calculated by code as VL × IL.",
+    "f (Hz)": "Supply frequency — cycles per second — hertz (Hz). Read from function generator display.",
+    "V (V)": "Voltage — potential difference — volt (V). Measure in parallel with voltmeter.",
+    "Z = V/I (Ω)": "Impedance — total AC opposition to current — ohm (Ω). Calculated by code.",
+    "W1 (W)": "Wattmeter 1 reading — watt (W).",
+    "W2 (W)": "Wattmeter 2 reading — watt (W).",
+    "P = W1+W2 (W)": "Total three-phase power — watt (W). Calculated by code.",
+    "cos φ": "Power factor — ratio of real power to apparent power — unitless (0 to 1).",
+    "W (W)": "Real power reading on wattmeter — watt (W).",
+    "Theoretical I (A)": "Calculated expected current using theorem — ampere (A).",
+    "Measured I (A)": "Actual ammeter reading — ampere (A).",
+    "Diff (A)": "Difference between measured and theoretical current — ampere (A).",
+    "Error %": "Percentage error between measured and theoretical value — percent (%).",
+    "Initial (mL)": "Initial burette liquid level before titration — millilitre (mL). Read lower meniscus at eye level.",
+    "Final (mL)": "Final burette liquid level at endpoint — millilitre (mL). Read lower meniscus at eye level.",
+    "Volume Used (mL)": "Titre volume consumed (Final − Initial) — millilitre (mL). Calculated by code.",
+    "Concentration (M)": "Molarity of solution — moles per litre (M). Known from preparation.",
+    "Absorbance": "Amount of light absorbed by sample — unitless (AU). Read from UV-Vis spectrophotometer.",
+    "A / C": "Beer-Lambert ratio (Absorbance ÷ Concentration) — M⁻¹. Calculated by code."
+  };
+  const symTip = (col) => SYMBOL_INFO[col] || `${col} — measured or calculated value for this experiment.`;
 
   let selSubIdx = 0;
   let selExpIdx = 0;
@@ -359,7 +395,7 @@
         </div>
       </div>
       <div class="lm-table-wrap"><table class="lm-table">
-        <thead><tr><th>#</th>${spec.inputs.map((c) => `<th>${esc(c)}</th>`).join("")}${spec.calcCols.map((c) => `<th>${esc(c)} <small class="muted">(auto)</small></th>`).join("")}<th class="lm-hide-print">Del</th></tr></thead>
+        <thead><tr><th>#</th>${spec.inputs.map((c) => `<th title="${esc(symTip(c))}" data-lm="sym-tip" data-col="${esc(c)}" style="cursor:help;">${esc(c)} ℹ️</th>`).join("")}${spec.calcCols.map((c) => `<th title="${esc(symTip(c))}" data-lm="sym-tip" data-col="${esc(c)}" style="cursor:help;">${esc(c)} <small class="muted">(auto)</small></th>`).join("")}<th class="lm-hide-print">Del</th></tr></thead>
         <tbody>${rows.length ? rows.map((row, ri) => {
           const calcVals = rowMap.get(ri) || spec.calcCols.map(() => "—");
           return `<tr class="${isSample ? "lm-row-sample" : ""}">
@@ -412,6 +448,7 @@
       ${guide.apparatus ? `<div class="lm-guide-block"><h4>Apparatus / Requirements</h4><p class="lm-lines">${mathHtml(guide.apparatus)}</p></div>` : ""}
       ${guide.theory ? `<div class="lm-guide-block"><h4>Theory</h4><p class="lm-lines">${mathHtml(guide.theory)}</p></div>` : ""}
       ${guide.formulas ? `<div class="lm-guide-block"><h4>Formulas</h4><p class="lm-lines">${mathHtml(guide.formulas)}</p></div>` : ""}
+      ${Array.isArray(guide.symbols) && guide.symbols.length ? `<div class="lm-guide-block"><h4>Symbols used</h4><div class="lm-table-wrap"><table class="lm-table"><thead><tr><th>Symbol</th><th>Full name</th><th>Meaning</th><th>Unit</th><th>How to measure</th></tr></thead><tbody>${guide.symbols.map((sy) => `<tr><td><strong>${mathHtml(sy.symbol || "")}</strong></td><td>${esc(sy.name || "")}</td><td>${esc(sy.meaning || "")}</td><td>${esc(sy.unit || "—")}</td><td>${esc(sy.howToMeasure || "—")}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
       ${guide.setup ? `<div class="lm-guide-block"><h4>Circuit / Setup</h4><p class="lm-lines">${mathHtml(guide.setup)}</p></div>` : ""}
       ${guide.diagramSvg && safeSvgDataUri(guide.diagramSvg) ? `<div class="lm-guide-block"><h4>Diagram <small class="muted">(Check with your lab manual)</small></h4><div class="lm-diagram-wrap"><img class="lm-diagram-img" src="${safeSvgDataUri(guide.diagramSvg)}" alt="Circuit or apparatus diagram" /></div></div>` : ""}
       ${isCode && guide.code ? `<div class="lm-guide-block"><h4>Code</h4><pre class="lm-code">${esc(guide.code)}</pre></div>` : ""}
@@ -546,6 +583,7 @@
     const spec = expSpec(sub.code, exp);
     message = "";
 
+    if (act === "sym-tip") { alert(symTip(b.dataset.col)); return; }
     if (act === "sub") { selSubIdx = Number(b.dataset.n); selExpIdx = 0; manualFiles = []; viva = null; draw(); }
     else if (act === "exp") { selExpIdx = Number(b.dataset.n); viva = null; draw(); }
     else if (act === "print") {
@@ -613,9 +651,10 @@ Rules:
 - Do NOT put numbers like "1." or "Step 1:" inside the strings in "steps".
 - Include "commonMistakes": beginner mistakes and how to fix them (separate lines with \\n).
 - Plain text with Unicode symbols, NEVER LaTeX. Never invent student readings.
+- Include "symbols": array explaining EVERY symbol and abbreviation used in the table, formulas, steps, graphs, and diagrams: [{"symbol": "Vs", "name": "Source voltage", "meaning": "voltage given by the power supply", "unit": "volt (V)", "howToMeasure": "across supply terminals in DC V mode"}].
 ${isCode ? 'Include complete runnable "code" and clear "howToRun" commands.' : ""}
 ${isAct ? 'This is a practice/design lab: give activities in "steps".' : ""}
-Return JSON {"aim": string, "apparatus": string, "theory": string, "formulas": string, "setup": string, "steps": [string], "commonMistakes": string, "precautions": string, "resultFormat": string, "code": string, "howToRun": string}`, manualFiles);
+Return JSON {"aim": string, "apparatus": string, "theory": string, "formulas": string, "symbols": [{"symbol": string, "name": string, "meaning": string, "unit": string, "howToMeasure": string}], "setup": string, "steps": [string], "commonMistakes": string, "precautions": string, "resultFormat": string, "code": string, "howToRun": string}`, manualFiles);
         const oldDiag = state.extra.labGuides[key] && state.extra.labGuides[key].diagramSvg;
         out._v = GUIDE_VERSION;
         if (oldDiag) out.diagramSvg = oldDiag;
