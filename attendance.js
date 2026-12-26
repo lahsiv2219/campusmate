@@ -47,7 +47,6 @@
 
   let viewDate = dayKey(new Date());
   let editDay = 1;
-  let pendingScan = null;
   let aiAdvice = "";
   let busy = false;
   let message = "";
@@ -70,11 +69,12 @@
     if (!state.extra.students[me]) state.extra.students[me] = { hours: 3, examTicks: {}, labDone: {}, attendance: [] };
     const s = state.extra.students[me];
     if (!s.attPro) {
-      s.attPro = { batch: 2, ttVersion: TT_VERSION, marks: {}, base: {}, holidays: [], semEnd: "", timetable: cloneTT() };
+      s.attPro = { batch: 2, ttVersion: TT_VERSION, marks: {}, base: {}, holidays: [], semStart: "", semEnd: "", timetable: cloneTT() };
     }
     const ap = s.attPro;
     if (!ap.marks) ap.marks = {};
     if (!ap.base) ap.base = {};
+    if (ap.semStart === undefined) ap.semStart = "";
     if (!Array.isArray(ap.holidays)) ap.holidays = [];
     if (!ap.timetable || ap.ttVersion !== TT_VERSION) {
       ap.timetable = cloneTT();
@@ -168,6 +168,24 @@
     return out;
   }
 
+  function findUnmarkedPastDays(ap) {
+    if (!ap.semStart) return [];
+    const start = new Date(ap.semStart + "T00:00:00");
+    const todayD = new Date();
+    todayD.setHours(0, 0, 0, 0);
+    const out = [];
+    for (let d = new Date(start); d < todayD; d.setDate(d.getDate() + 1)) {
+      const k = dayKey(d);
+      if (d.getDay() === 0 || ap.holidays.includes(k)) continue;
+      const cls = classesForDate(ap, k);
+      if (!cls.length) continue;
+      const dm = ap.marks[k] || {};
+      const unmarked = cls.filter((c) => !dm[c.id]);
+      if (unmarked.length) out.push({ date: k, day: DAY_NAMES[d.getDay()], unmarked });
+    }
+    return out.reverse();
+  }
+
   function view() {
     const ap = store();
     const stats = computeStats(ap);
@@ -193,21 +211,7 @@
       </div>`);
     }
 
-    const scanHtml = pendingScan ? `<div class="at-card" style="border-left:4px solid #f59e0b;">
-      <h3>Confirm Scanned Attendance</h3>
-      <div style="overflow-x:auto;"><table class="at-confirm-table">
-        <thead><tr><th>Subject</th><th>Attended</th><th>Total</th></tr></thead>
-        <tbody>${pendingScan.map((r, i) => `<tr>
-          <td><strong>${esc(r.code)}</strong> <span class="muted">${esc(subName(r.code))}</span></td>
-          <td><input type="number" min="0" class="inline-select" data-scan-idx="${i}" data-scan-f="attended" value="${Number(r.attended) || 0}" /></td>
-          <td><input type="number" min="0" class="inline-select" data-scan-idx="${i}" data-scan-f="total" value="${Number(r.total) || 0}" /></td>
-        </tr>`).join("")}</tbody>
-      </table></div>
-      <div class="at-group">
-        <button type="button" class="btn btn-primary" data-at="confirm-scan">Confirm &amp; Save</button>
-        <button type="button" class="btn btn-ghost" data-at="cancel-scan">Cancel</button>
-      </div>
-    </div>` : "";
+    const unmarkedDays = findUnmarkedPastDays(ap);
 
     const ttRows = (ap.timetable[editDay] || []).map((c) => `<div class="at-tt-row">
       <span><strong>${esc(c.code)}</strong> — ${esc(subName(c.code))} • Slot ${esc(c.slot)} (${esc(slotTime(c.slot))}) • <strong>${esc(c.group)}</strong></span>
@@ -237,7 +241,14 @@
       ${message ? `<p class="error-msg" role="alert">${esc(message)}</p>` : ""}
 
       <div class="at-card">
-        <h3><span>${DAY_NAMES[dow]} • ${esc(viewDate)}</span><span class="tag tag-deadline">${todayClasses.length} class${todayClasses.length === 1 ? "" : "es"}</span></h3>
+        <h3>
+          <span>${DAY_NAMES[dow]} • ${esc(viewDate)}</span>
+          <div class="at-group">
+            <span class="tag tag-deadline">${todayClasses.length} class${todayClasses.length === 1 ? "" : "es"}</span>
+            ${(!isHol && todayClasses.length) ? `<button type="button" class="btn btn-resolve" style="padding:5px 10px;font-size:0.78rem;" data-at="mark-day" data-date="${esc(viewDate)}" data-st="present">Mark whole day Present</button>
+            <button type="button" class="btn btn-delete" style="padding:5px 10px;font-size:0.78rem;" data-at="mark-day" data-date="${esc(viewDate)}" data-st="absent">Mark whole day Absent</button>` : ""}
+          </div>
+        </h3>
         <div class="at-class-list">
           ${isHol ? `<p class="empty">Marked as a holiday. No classes counted.</p>` : (todayClasses.length ? todayClasses.map((c) => {
             const st = marksToday[c.id] || "";
@@ -274,25 +285,39 @@
       </div>
 
       <div class="at-card">
-        <h3><span>Week Plan &amp; Semester End</span>${rem ? `<span class="tag tag-deadline">${rem.days} teaching days • ${rem.classes} classes left</span>` : ""}</h3>
+        <h3><span>Week Plan &amp; Semester Dates</span>${rem ? `<span class="tag tag-deadline">${rem.days} teaching days • ${rem.classes} classes left</span>` : ""}</h3>
         <div class="at-group">
-          <label class="ex-field" style="min-width:160px;flex:0;">Semester end date<input type="date" class="inline-select" data-at-semend value="${esc(ap.semEnd || "")}" /></label>
-          <label class="ex-field" style="min-width:160px;flex:0;">Add holiday<input type="date" class="inline-select" id="atHolInput" /></label>
+          <label class="ex-field" style="min-width:155px;flex:0;">Semester start date<input type="date" class="inline-select" data-at-semstart value="${esc(ap.semStart || "")}" /></label>
+          <label class="ex-field" style="min-width:155px;flex:0;">Semester end date<input type="date" class="inline-select" data-at-semend value="${esc(ap.semEnd || "")}" /></label>
+          <label class="ex-field" style="min-width:155px;flex:0;">Add holiday<input type="date" class="inline-select" id="atHolInput" /></label>
           <button type="button" class="btn btn-secondary" data-at="add-hol" style="align-self:flex-end;">+ Holiday</button>
         </div>
         ${ap.holidays.length ? `<div class="at-hol-tags">${ap.holidays.map((h) => `<span class="at-hol-tag">${esc(h)} <button type="button" data-at="rm-hol" data-id="${esc(h)}" aria-label="Remove holiday">×</button></span>`).join("")}</div>` : ""}
         <div class="at-week-grid">${weekDays.join("")}</div>
       </div>
 
+      ${ap.semStart ? `<div class="at-card">
+        <h3><span>Unmarked Past Classes</span><span class="tag ${unmarkedDays.length ? "tag-medium" : "tag-low"}">${unmarkedDays.length} day${unmarkedDays.length === 1 ? "" : "s"} pending</span></h3>
+        <div class="at-class-list">
+          ${unmarkedDays.length ? unmarkedDays.slice(0, 14).map((ud) => `<div class="at-tt-row">
+            <span><strong>${ud.day} ${esc(ud.date)}</strong> — ${ud.unmarked.map((c) => esc(c.code)).join(", ")} <span class="muted">(${ud.unmarked.length} unmarked)</span></span>
+            <div class="at-group">
+              <button type="button" class="btn btn-ghost" data-at="jump-date" data-date="${esc(ud.date)}">Open</button>
+              <button type="button" class="btn btn-resolve" style="padding:4px 9px;font-size:0.76rem;" data-at="mark-day" data-date="${esc(ud.date)}" data-st="present">All Present</button>
+              <button type="button" class="btn btn-delete" style="padding:4px 9px;font-size:0.76rem;" data-at="mark-day" data-date="${esc(ud.date)}" data-st="absent">All Absent</button>
+            </div>
+          </div>`).join("") : `<p class="empty">All past classes since ${esc(ap.semStart)} are marked!</p>`}
+        </div>
+      </div>` : ""}
+
       <div class="at-card">
-        <h3><span>Screenshot Import &amp; AI Advisor</span></h3>
+        <h3><span>AI Attendance Advisor</span></h3>
         <div class="at-group">
-          <label class="ex-upload"><input type="file" data-at-scan accept="image/*" hidden />📷 Upload attendance screenshot</label>
           <button type="button" class="btn btn-primary" data-at="advisor" ${busy ? "disabled" : ""}>${busy ? "Working..." : "🤖 AI advisor"}</button>
+          <span class="muted">${stats.totalT ? `Based on ${stats.totalA}/${stats.totalT} marked classes.` : "Mark at least one class first."}</span>
         </div>
         ${aiAdvice ? `<div class="at-ai-box">${esc(aiAdvice)}</div>` : ""}
       </div>
-      ${scanHtml}
 
       <details class="at-card">
         <summary style="cursor:pointer;font-weight:800;color:var(--text);">✏️ Edit Timetable</summary>
@@ -350,19 +375,17 @@
       ap.holidays = ap.holidays.filter((h) => h !== b.dataset.id);
       saveState();
       draw();
-    } else if (act === "confirm-scan") {
-      if (pendingScan) {
-        pendingScan.forEach((r) => {
-          const code = String(r.code || "").trim().toUpperCase();
-          if (!code) return;
-          ap.base[code] = { attended: Math.max(0, Number(r.attended) || 0), total: Math.max(0, Number(r.total) || 0) };
-        });
-        pendingScan = null;
-        saveState();
-        draw();
-      }
-    } else if (act === "cancel-scan") { pendingScan = null; draw(); }
-    else if (act === "del-tt") {
+    } else if (act === "mark-day") {
+      const dk = b.dataset.date || viewDate;
+      const st = b.dataset.st;
+      if (!ap.marks[dk]) ap.marks[dk] = {};
+      classesForDate(ap, dk).forEach((c) => { ap.marks[dk][c.id] = st; });
+      saveState();
+      draw();
+    } else if (act === "jump-date") {
+      viewDate = b.dataset.date;
+      draw();
+    } else if (act === "del-tt") {
       ap.timetable[editDay] = (ap.timetable[editDay] || []).filter((x) => x.id !== b.dataset.id);
       saveState();
       draw();
@@ -373,10 +396,14 @@
         draw();
       }
     } else if (act === "advisor") {
+      const stats = computeStats(ap);
+      if (!stats.totalT) {
+        aiAdvice = "Nothing is marked yet! Mark your daily Present / Absent classes first, then tap AI advisor for a plan.";
+        return draw();
+      }
       if (busy) return;
       busy = true; draw();
       try {
-        const stats = computeStats(ap);
         const rem = countRemainingClasses(ap);
         const summary = stats.list.map((s) => `${s.code} (${s.name}): ${s.attended}/${s.total} (${s.total ? (100 * s.attended / s.total).toFixed(1) : "0"}%) - ${adviceText(s.attended, s.total)}`).join("\n");
         const out = await askAi(`You are a concise, friendly college attendance advisor.
@@ -394,36 +421,13 @@ Return JSON {"advice": string}`);
     }
   });
 
-  document.addEventListener("change", async (e) => {
+  document.addEventListener("change", (e) => {
     if (!visible()) return;
     const ap = store();
     if (e.target.matches("[data-at-date]")) { viewDate = e.target.value || dayKey(new Date()); draw(); }
+    else if (e.target.matches("[data-at-semstart]")) { ap.semStart = e.target.value; saveState(); draw(); }
     else if (e.target.matches("[data-at-semend]")) { ap.semEnd = e.target.value; saveState(); draw(); }
     else if (e.target.matches("[data-at-editday]")) { editDay = Number(e.target.value); draw(); }
-    else if (e.target.matches("[data-scan-idx]")) {
-      const i = Number(e.target.dataset.scanIdx);
-      const f = e.target.dataset.scanF;
-      if (pendingScan && pendingScan[i]) pendingScan[i][f] = Math.max(0, Number(e.target.value) || 0);
-    } else if (e.target.matches("[data-at-scan]")) {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      busy = true; message = ""; draw();
-      try {
-        const data = await new Promise((ok, bad) => {
-          const r = new FileReader();
-          r.onload = () => ok(r.result.split(",")[1]);
-          r.onerror = bad;
-          r.readAsDataURL(file);
-        });
-        const out = await askAi(`Extract attendance rows from this screenshot. Match subject codes to MMMUT CSE Sem II codes when possible: ${allCodes().join(", ")}.
-Return JSON {"subjects": [{"code": string, "attended": number, "total": number}]}`, [{ mime: file.type || "image/jpeg", data }]);
-        if (!Array.isArray(out.subjects) || !out.subjects.length) throw new Error("No attendance rows found in screenshot.");
-        pendingScan = out.subjects.map((r) => ({ code: String(r.code || "").toUpperCase(), attended: Number(r.attended) || 0, total: Number(r.total) || 0 }));
-      } catch (err) {
-        message = err.message;
-      }
-      busy = false; draw();
-    }
   });
 
   document.addEventListener("submit", (e) => {
