@@ -20,6 +20,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
@@ -127,6 +128,9 @@ body {
 .admin-notice-form { margin-bottom: 12px; }
 .btn-working { background: #dbeafe; color: var(--navy); padding: 6px 12px; font-size: 0.8rem; }
 .btn-working.active { background: var(--blue); color: #fff; }
+.btn-authority { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 6px 12px; font-size: 0.8rem; }
+.btn-authority.active { background: #b91c1c; color: #fff; border-color: #b91c1c; }
+.tag-authority { background: #b91c1c; color: #fff; }
 .btn-delete { background: #fee2e2; color: #b91c1c; padding: 5px 10px; font-size: 0.78rem; }
 .admin-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
@@ -217,6 +221,7 @@ body {
 }
 
 #activeView:not([hidden]),
+#recordsView:not([hidden]),
 #completedView:not([hidden]) {
   animation: viewFade 0.28s ease-out;
 }

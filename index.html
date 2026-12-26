@@ -51,7 +51,7 @@
             <option value="staff">Staff</option>
             <option value="admin">Admin</option>
           </select>
-          <input id="authCode" type="text" placeholder="Role code (Staff/Admin only)" hidden />
+          <select id="authCode" aria-label="Role code" hidden></select>
         </div>
         <button type="submit" id="authSubmitBtn" class="btn btn-primary">Login</button>
         <p id="authError" class="error-msg" role="alert"></p>
@@ -61,6 +61,7 @@
     <div id="studentView" hidden>
     <div class="tabs" role="tablist" aria-label="View filter">
       <button type="button" class="tab active" role="tab" aria-selected="true" data-tab="active">Active</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="records">My Records</button>
       <button type="button" class="tab" role="tab" aria-selected="false" data-tab="completed">Completed</button>
     </div>
 
@@ -140,6 +141,11 @@
       </div>
     </section>
     </div>
+
+    <section id="recordsView" class="card" hidden>
+      <h2 class="completed-title">My Records</h2>
+      <div id="recordsList" class="list"></div>
+    </section>
 
     <section id="completedView" class="card" hidden>
       <h2 class="completed-title">Completed History</h2>

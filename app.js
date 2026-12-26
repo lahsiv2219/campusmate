@@ -6,7 +6,10 @@ const SAMPLE_LEADERBOARD = [
   { name: "Rohan (sample data)", xp: 45 }
 ];
 
-const ROLE_CODES = { staff: "STAFF123", admin: "ADMIN123" };
+const ROLE_CODES = {
+  staff: ["STAFF101", "STAFF102", "STAFF103"],
+  admin: ["ADMIN101", "ADMIN102", "ADMIN103"]
+};
 const DEPTS = ["Electrical", "Plumbing", "IT", "Cleaning", "Mess", "General"];
 const PRIORITIES = ["High", "Medium", "Low"];
 
@@ -413,13 +416,19 @@ function showXpPopup(delta) {
   pop.classList.add("show");
 }
 
+function populateCodeOptions() {
+  const codes = ROLE_CODES[authRole.value] || [];
+  authCode.innerHTML = codes.map((c) => `<option value="${c}">${c}</option>`).join("");
+  authCode.hidden = authMode !== "signup" || codes.length === 0;
+}
+
 function renderAuth() {
   const isSignup = authMode === "signup";
   document.querySelectorAll("[data-auth-tab]").forEach((b) => b.classList.toggle("active", b.dataset.authTab === authMode));
   document.getElementById("authTitle").textContent = isSignup ? "Create CampusMate Account" : "Login to CampusMate";
   document.getElementById("authSubmitBtn").textContent = isSignup ? "Signup" : "Login";
   document.getElementById("signupFields").hidden = !isSignup;
-  authCode.hidden = !isSignup || authRole.value === "student";
+  populateCodeOptions();
 }
 
 function renderStaff() {
@@ -461,6 +470,7 @@ function renderAdmin() {
         <span class="tag tag-${c.status === "resolved" ? "low" : "deadline"}">${c.status === "resolved" ? "Resolved" : (c.inProgress ? "Working on it" : "Open")}</span>
         <span class="tag">${esc(c.place)}</span>
         <span class="report-count">Reports: ${c.reports}</span>
+        ${c.higherAuthority ? `<span class="tag tag-authority">Higher authority</span>` : ""}
         ${c.escalated && c.status === "open" ? `<span class="tag tag-escalated">Escalated</span>` : ""}
       </div>
       <div class="admin-controls">
@@ -527,14 +537,41 @@ function render() {
   });
 
   const isCompleted = currentTab === "completed";
+  const isRecords = currentTab === "records";
   document.getElementById("dayCount").textContent = state.day;
   document.getElementById("xpCount").textContent = prog.xp;
   const pct = prog.xp === 0 ? 0 : (prog.xp % 100 === 0 ? 100 : prog.xp % 100);
   document.getElementById("xpFill").style.width = `${pct}%`;
   if (prog.xp > lastXp) showXpPopup(prog.xp - lastXp);
   lastXp = prog.xp;
-  document.getElementById("activeView").hidden = isCompleted;
+  document.getElementById("activeView").hidden = isCompleted || isRecords;
+  document.getElementById("recordsView").hidden = !isRecords;
   document.getElementById("completedView").hidden = !isCompleted;
+
+  if (isRecords) {
+    document.getElementById("recordsList").innerHTML = myComplaints.length ? myComplaints.map((c) => {
+      const statusLabel = c.status === "resolved" ? "Resolved" : (c.inProgress ? "Working on it" : "Not resolved");
+      const statusClass = c.status === "resolved" ? "tag-low" : (c.inProgress ? "tag-deadline" : "tag-medium");
+      return `
+        <div class="item">
+          <p class="item-title">${esc(c.text)}</p>
+          <div class="item-meta">
+            <span class="tag ${statusClass}">${statusLabel}</span>
+            <span class="tag">${esc(c.department)}</span>
+            <span class="tag tag-${c.priority.toLowerCase()}">${esc(c.priority)}</span>
+            <span class="report-count">Reports: ${c.reports}</span>
+            ${c.higherAuthority ? `<span class="tag tag-authority">Higher authority</span>` : ""}
+          </div>
+          <div class="item-actions">
+            <div class="admin-controls">
+              <button type="button" class="btn btn-working" data-report-again="${esc(c.id)}">Report again</button>
+              <button type="button" class="btn btn-authority ${c.higherAuthority ? "active" : ""}" data-authority="${esc(c.id)}">${c.higherAuthority ? "Flagged: Higher authority" : "Complain to higher authority"}</button>
+            </div>
+          </div>
+        </div>`;
+    }).join("") : `<p class="empty">No complaints filed yet.</p>`;
+    return;
+  }
 
   if (isCompleted) {
     const items = [];
@@ -651,9 +688,7 @@ clearLogBtn.addEventListener("click", () => {
   render();
 });
 
-authRole.addEventListener("change", () => {
-  authCode.hidden = authMode !== "signup" || authRole.value === "student";
-});
+authRole.addEventListener("change", populateCodeOptions);
 
 authForm.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -665,8 +700,8 @@ authForm.addEventListener("submit", (e) => {
   }
   if (authMode === "signup") {
     const role = authRole.value;
-    if (ROLE_CODES[role] && authCode.value.trim() !== ROLE_CODES[role]) {
-      authError.textContent = `Invalid code for ${role}.`;
+    if (ROLE_CODES[role] && !ROLE_CODES[role].includes(authCode.value)) {
+      authError.textContent = `Select a valid code for ${role}.`;
       return;
     }
     if (state.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
@@ -762,6 +797,30 @@ document.addEventListener("click", (e) => {
     if (c) {
       c.inProgress = !c.inProgress;
       addLog("Status update", c.text, c.inProgress ? "Staff marked as Working on it." : "Staff removed Working on it.");
+      saveState();
+      render();
+    }
+    return;
+  }
+  const againBtn = e.target.closest("[data-report-again]");
+  if (againBtn) {
+    const c = state.complaints.find((x) => x.id === againBtn.dataset.reportAgain);
+    if (c) {
+      c.status = "open";
+      c.inProgress = false;
+      c.reports += 1;
+      addLog("Reported again", c.text, `Reopened/bumped by student (Reports: ${c.reports}, no extra XP).`);
+      saveState();
+      render();
+    }
+    return;
+  }
+  const authBtn = e.target.closest("[data-authority]");
+  if (authBtn) {
+    const c = state.complaints.find((x) => x.id === authBtn.dataset.authority);
+    if (c) {
+      c.higherAuthority = true;
+      addLog("Escalated to Admin", c.text, "Student flagged complaint for Higher authority (no extra XP).");
       saveState();
       render();
     }
