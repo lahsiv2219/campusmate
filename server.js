@@ -6,6 +6,7 @@ const path = require("path");
 
 const PORT = 3000;
 const MODEL = "gemini-3.5-flash-lite";
+const PAPER_MODEL = "gemini-3.8-flash";
 const FILES = { "index.html": "text/html", "style.css": "text/css", "exam.css": "text/css", "app.js": "text/javascript", "features.js": "text/javascript", "ai.js": "text/javascript", "syllabus.js": "text/javascript", "exam.js": "text/javascript" };
 const PYQ_DIR = path.join(__dirname, "pyqs");
 const PYQ_MIMES = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png" };
@@ -22,16 +23,17 @@ function listPyqCodes() {
   }
 }
 
-function findPyq(subjectCode) {
+function findPyqs(subjectCode) {
   const code = String(subjectCode || "").trim().toUpperCase();
-  if (!/^[A-Z]{2,5}-\d{3}$/.test(code)) return null;
+  if (!/^[A-Z]{2,5}-\d{3}$/.test(code)) return [];
+  const found = [];
   for (const ext of Object.keys(PYQ_MIMES)) {
     const filePath = path.join(PYQ_DIR, code + ext);
     if (fs.existsSync(filePath)) {
-      return { name: code + ext, mime: PYQ_MIMES[ext], data: fs.readFileSync(filePath).toString("base64") };
+      found.push({ name: code + ext, mime: PYQ_MIMES[ext], data: fs.readFileSync(filePath).toString("base64") });
     }
   }
-  return null;
+  return found;
 }
 const DEPTS = ["Electrical", "Plumbing", "IT", "Cleaning", "Mess", "General"];
 const PRIORITIES = ["High", "Medium", "Low"];
@@ -47,17 +49,17 @@ function readKey() {
 }
 
 // General AI call used by the study features (prompt plus optional photos/PDFs).
-async function askAi(prompt, files) {
+async function callGemini(model, prompt, files, timeoutMs) {
   const key = readKey();
   if (!key) throw new Error("No key found. Check the .env file.");
   const parts = [{ text: prompt }, ...files.map((f) => ({ inlineData: { mimeType: f.mime, data: f.data } }))];
   let res;
   for (let attempt = 0; attempt < 2; attempt++) {
-    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json" } }),
-      signal: AbortSignal.timeout(90000)
+      signal: AbortSignal.timeout(timeoutMs)
     });
     if (res.status !== 503) break; // 503 = busy, so try once more
     await new Promise((r) => setTimeout(r, 3000));
@@ -65,6 +67,16 @@ async function askAi(prompt, files) {
   if (!res.ok) throw new Error(res.status === 429 ? "Free AI limit reached. Wait a minute and try again." : `Google returned error ${res.status}`);
   const body = await res.json();
   return JSON.parse(body.candidates[0].content.parts.map((p) => p.text || "").join(""));
+}
+
+async function askAi(prompt, files, usePaperModel = false) {
+  if (!usePaperModel) return callGemini(MODEL, prompt, files, 90000);
+  try {
+    return await callGemini(PAPER_MODEL, prompt, files, 180000);
+  } catch (err) {
+    console.log(`${PAPER_MODEL} failed (${err.message}); falling back to ${MODEL}`);
+    return await callGemini(MODEL, prompt, files, 90000);
+  }
 }
 
 function send(res, status, type, body) {
@@ -111,20 +123,23 @@ http.createServer((req, res) => {
     req.on("data", (c) => { raw += c; if (raw.length > (req.url === "/api/ai" ? 15000000 : 100000)) req.destroy(); });
     req.on("end", async () => {
       try {
-        const { text, open, prompt, files, subjectCode, usePyq } = JSON.parse(raw);
+        const { text, open, prompt, files, subjectCode, usePyq, usePaperModel } = JSON.parse(raw);
         let out;
         if (req.url === "/api/ai") {
           const allFiles = Array.isArray(files) ? [...files] : [];
-          let pyqUsed = false;
+          let pyqCount = 0;
           if (usePyq && subjectCode) {
-            const pyq = findPyq(subjectCode);
-            if (pyq) {
-              allFiles.unshift({ mime: pyq.mime, data: pyq.data });
-              pyqUsed = true;
+            const pyqs = findPyqs(subjectCode);
+            if (pyqs.length) {
+              pyqs.forEach((p) => allFiles.unshift({ mime: p.mime, data: p.data }));
+              pyqCount = pyqs.length;
             }
           }
-          out = await askAi(String(prompt), allFiles);
-          if (usePyq && out && typeof out === "object" && !Array.isArray(out)) out._pyqUsed = pyqUsed;
+          out = await askAi(String(prompt), allFiles, Boolean(usePaperModel));
+          if (usePyq && out && typeof out === "object" && !Array.isArray(out)) {
+            out._pyqUsed = pyqCount > 0;
+            out._pyqCount = pyqCount;
+          }
         } else {
           out = await triage(String(text), Array.isArray(open) ? open : []);
         }

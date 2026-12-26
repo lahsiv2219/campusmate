@@ -255,7 +255,20 @@
   background: var(--surface-alt);
   border-radius: 0 8px 8px 0;
   white-space: pre-wrap;
+  line-height: 1.55;
 }
+.ex-parts { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.ex-part { padding: 10px 12px; border-radius: 10px; background: var(--surface-alt); border: 1px solid var(--border); }
+.ex-q-heading { margin: 0 0 4px; font-size: 0.98rem; font-weight: 800; color: var(--text); }
+.ex-part-label { font-weight: 800; color: #1e4fa3; margin-right: 4px; }
+.ex-final-box { display: inline-block; margin-top: 6px; padding: 4px 10px; border: 2px solid #0d9488; border-radius: 8px; font-weight: 800; background: var(--surface); }
+.ex-rank-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.ex-rank-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; padding: 11px 13px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+.ex-rank-meta { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+.ex-rank-prio { font-size: 0.72rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.ex-prio-high { background: #dc2626; color: #fff; }
+.ex-prio-medium { background: #fef3c7; color: #92400e; }
+.ex-prio-low { background: #dcfce7; color: #166534; }
 .ex-paper-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 
 /* Study Plan */
@@ -374,6 +387,9 @@ body.dark .ex-pyq-no { background: #1e3a5f; color: #cbd5e1; }
 body.dark .ex-unit-chip.selected { background: rgba(13, 148, 136, 0.2); border-color: #14b8a6; }
 body.dark .ex-mode-card.active { background: linear-gradient(135deg, #0d9488 0%, #1e4fa3 100%); border-color: #14b8a6; }
 body.dark .ex-ans summary { color: #5eead4; }
+body.dark .ex-part-label { color: #5eead4; }
+body.dark .ex-prio-medium { background: #b45309; color: #fef3c7; }
+body.dark .ex-prio-low { background: #15803d; color: #f0fdf4; }
 body.dark .ex-day-badge { background: #0d9488; }
 body.dark .ex-streak-pill { background: #78350f; color: #fef3c7; }
 body.dark .ex-streak-pill.hot { background: #f59e0b; color: #0b1f3a; }
