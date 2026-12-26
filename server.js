@@ -6,7 +6,33 @@ const path = require("path");
 
 const PORT = 3000;
 const MODEL = "gemini-3.5-flash-lite";
-const FILES = { "index.html": "text/html", "style.css": "text/css", "app.js": "text/javascript", "features.js": "text/javascript", "ai.js": "text/javascript", "syllabus.js": "text/javascript", "exam.js": "text/javascript" };
+const FILES = { "index.html": "text/html", "style.css": "text/css", "exam.css": "text/css", "app.js": "text/javascript", "features.js": "text/javascript", "ai.js": "text/javascript", "syllabus.js": "text/javascript", "exam.js": "text/javascript" };
+const PYQ_DIR = path.join(__dirname, "pyqs");
+const PYQ_MIMES = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png" };
+
+function listPyqCodes() {
+  try {
+    return [...new Set(
+      fs.readdirSync(PYQ_DIR)
+        .filter((f) => Object.hasOwn(PYQ_MIMES, path.extname(f).toLowerCase()))
+        .map((f) => path.basename(f, path.extname(f)).toUpperCase())
+    )];
+  } catch (_) {
+    return [];
+  }
+}
+
+function findPyq(subjectCode) {
+  const code = String(subjectCode || "").trim().toUpperCase();
+  if (!/^[A-Z]{2,5}-\d{3}$/.test(code)) return null;
+  for (const ext of Object.keys(PYQ_MIMES)) {
+    const filePath = path.join(PYQ_DIR, code + ext);
+    if (fs.existsSync(filePath)) {
+      return { name: code + ext, mime: PYQ_MIMES[ext], data: fs.readFileSync(filePath).toString("base64") };
+    }
+  }
+  return null;
+}
 const DEPTS = ["Electrical", "Plumbing", "IT", "Cleaning", "Mess", "General"];
 const PRIORITIES = ["High", "Medium", "Low"];
 
@@ -76,16 +102,32 @@ New complaint: ${JSON.stringify(text)}`;
 http.createServer((req, res) => {
   // Only this laptop's own page may use the server.
   if (![`localhost:${PORT}`, `127.0.0.1:${PORT}`].includes(req.headers.host)) return send(res, 403, "text/plain", "Forbidden");
+  if (req.method === "GET" && req.url.split("?")[0] === "/api/pyq-status") {
+    return send(res, 200, "application/json", JSON.stringify({ available: listPyqCodes() }));
+  }
   if (req.method === "POST" && (req.url === "/api/triage" || req.url === "/api/ai")) {
     if (!String(req.headers["content-type"]).startsWith("application/json")) return send(res, 415, "text/plain", "JSON only");
     let raw = "";
     req.on("data", (c) => { raw += c; if (raw.length > (req.url === "/api/ai" ? 15000000 : 100000)) req.destroy(); });
     req.on("end", async () => {
       try {
-        const { text, open, prompt, files } = JSON.parse(raw);
-        const out = req.url === "/api/ai"
-          ? await askAi(String(prompt), Array.isArray(files) ? files : [])
-          : await triage(String(text), Array.isArray(open) ? open : []);
+        const { text, open, prompt, files, subjectCode, usePyq } = JSON.parse(raw);
+        let out;
+        if (req.url === "/api/ai") {
+          const allFiles = Array.isArray(files) ? [...files] : [];
+          let pyqUsed = false;
+          if (usePyq && subjectCode) {
+            const pyq = findPyq(subjectCode);
+            if (pyq) {
+              allFiles.unshift({ mime: pyq.mime, data: pyq.data });
+              pyqUsed = true;
+            }
+          }
+          out = await askAi(String(prompt), allFiles);
+          if (usePyq && out && typeof out === "object" && !Array.isArray(out)) out._pyqUsed = pyqUsed;
+        } else {
+          out = await triage(String(text), Array.isArray(open) ? open : []);
+        }
         send(res, 200, "application/json", JSON.stringify(out));
       } catch (err) {
         console.log("AI error:", err.message);
