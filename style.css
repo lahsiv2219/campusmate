@@ -137,6 +137,36 @@ body {
 
 .chip:hover { border-color: var(--primary); color: var(--primary); }
 
+.tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+.tab {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 7px 16px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+.completed-title { margin: 0 0 12px; font-size: 1.05rem; }
+.completed-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.completed-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f9fafb;
+  font-size: 0.92rem;
+}
+.completed-tick { color: var(--low-fg); font-weight: 700; }
+.completed-sep { color: var(--muted); }
+.completed-meta { color: var(--muted); font-size: 0.85rem; }
+
 .grid-main {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

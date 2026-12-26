@@ -25,6 +25,12 @@
   </header>
 
   <main class="container">
+    <div class="tabs" role="tablist" aria-label="View filter">
+      <button type="button" class="tab active" role="tab" aria-selected="true" data-tab="active">Active</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="completed">Completed</button>
+    </div>
+
+    <div id="activeView">
     <section class="card hero-input">
       <form id="inputForm" novalidate>
         <label for="userInput" class="sr-only">Type a complaint or notice</label>
@@ -92,6 +98,12 @@
         <article class="card coming-card"><h3>ExamRescue</h3><p>Past papers &amp; quick revision packs.</p><span class="soon-tag">Coming soon</span></article>
         <article class="card coming-card"><h3>LabMate</h3><p>Experiment guides &amp; viva prep.</p><span class="soon-tag">Coming soon</span></article>
       </div>
+    </section>
+    </div>
+
+    <section id="completedView" class="card" hidden>
+      <h2 class="completed-title">Completed History</h2>
+      <ul id="completedList" class="completed-list"></ul>
     </section>
   </main>
 

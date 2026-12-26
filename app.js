@@ -7,6 +7,7 @@ const SAMPLE_LEADERBOARD = [
 ];
 
 const state = loadState();
+let currentTab = "active";
 
 const form = document.getElementById("inputForm");
 const inputEl = document.getElementById("userInput");
@@ -17,7 +18,12 @@ const clearLogBtn = document.getElementById("clearLogBtn");
 function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (saved) return saved;
+    if (saved) {
+      (saved.notices || []).forEach((n) => (n.tasks || []).forEach((t) => {
+        if (t.done && t.awarded === undefined) t.awarded = true;
+      }));
+      return saved;
+    }
   } catch (_) {}
   return { day: 0, xp: 0, complaints: [], notices: [], logs: [] };
 }
@@ -206,6 +212,7 @@ function resolveComplaint(id) {
   const c = state.complaints.find((x) => x.id === id);
   if (!c || c.status === "resolved") return;
   c.status = "resolved";
+  c.completedAt = Date.now();
   state.xp += 20;
   addLog("Resolved", c.text, "Marked resolved by user. +20 XP.");
   saveState();
@@ -215,9 +222,20 @@ function resolveComplaint(id) {
 function toggleTask(noticeId, idx) {
   const n = state.notices.find((x) => x.id === noticeId);
   if (!n || !n.tasks[idx]) return;
-  n.tasks[idx].done = !n.tasks[idx].done;
-  state.xp = Math.max(0, state.xp + (n.tasks[idx].done ? 10 : -10));
-  addLog("Task update", n.tasks[idx].text, n.tasks[idx].done ? "Checked off. +10 XP." : "Unchecked. -10 XP.");
+  const task = n.tasks[idx];
+  task.done = !task.done;
+  if (task.done && !task.awarded) {
+    task.awarded = true;
+    task.completedAt = Date.now();
+    state.xp += 10;
+    addLog("Task update", task.text, "Checked off and moved to Completed. +10 XP.");
+  } else if (task.done) {
+    task.completedAt = Date.now();
+    addLog("Task update", task.text, "Moved to Completed (XP already awarded).");
+  } else {
+    task.completedAt = null;
+    addLog("Task update", task.text, "Unchecked and moved back to Active.");
+  }
   saveState();
   render();
 }
@@ -234,49 +252,98 @@ function getBadges() {
   ];
 }
 
+function formatCompletedTime(ts) {
+  if (!ts) return "Earlier";
+  const d = new Date(ts);
+  const date = d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+  return `${date}, ${time}`;
+}
+
 function render() {
+  document.querySelectorAll("[data-tab]").forEach((btn) => {
+    const active = btn.dataset.tab === currentTab;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+
+  const isCompleted = currentTab === "completed";
   document.getElementById("dayCount").textContent = state.day;
   document.getElementById("xpCount").textContent = state.xp;
-  document.getElementById("complaintCount").textContent = state.complaints.length;
-  document.getElementById("noticeCount").textContent = state.notices.length;
+  document.getElementById("activeView").hidden = isCompleted;
+  document.getElementById("completedView").hidden = !isCompleted;
+
+  if (isCompleted) {
+    const items = [];
+    state.complaints.forEach((c) => {
+      if (c.status === "resolved") items.push({ title: c.text, type: "Complaint", at: c.completedAt || 0 });
+    });
+    state.notices.forEach((n) => {
+      n.tasks.forEach((t) => {
+        if (t.done) items.push({ title: t.text, type: "Task", at: t.completedAt || 0 });
+      });
+    });
+    items.sort((a, b) => b.at - a.at);
+    document.getElementById("completedList").innerHTML = items.length ? items.map((it) => `
+      <li class="completed-row">
+        <span class="completed-tick" aria-hidden="true">✓</span>
+        <span>${esc(it.title)}</span>
+        <span class="completed-sep">|</span>
+        <span class="completed-meta">${esc(it.type)}</span>
+        <span class="completed-sep">|</span>
+        <span class="completed-meta">${esc(formatCompletedTime(it.at))}</span>
+      </li>`).join("") : `<li class="empty">Nothing completed yet</li>`;
+    return;
+  }
+
+  const visibleComplaints = state.complaints.filter((c) => c.status === "open");
+  const visibleNotices = state.notices
+    .map((n) => ({
+      ...n,
+      visibleTasks: n.tasks.map((t, i) => ({ ...t, i })).filter((t) => !t.done)
+    }))
+    .filter((n) => n.visibleTasks.length > 0);
+
+  document.getElementById("dayCount").textContent = state.day;
+  document.getElementById("xpCount").textContent = state.xp;
+  document.getElementById("complaintCount").textContent = visibleComplaints.length;
+  document.getElementById("noticeCount").textContent = visibleNotices.length;
 
   const cList = document.getElementById("complaintsList");
-  cList.innerHTML = state.complaints.length ? state.complaints.map((c) => {
+  cList.innerHTML = visibleComplaints.length ? visibleComplaints.map((c) => {
     const pClass = `tag-${c.priority.toLowerCase()}`;
     return `
-      <div class="item ${c.status === "resolved" ? "resolved" : ""}">
+      <div class="item">
         <p class="item-title">${esc(c.text)}</p>
         <div class="item-meta">
           <span class="tag">${esc(c.department)}</span>
           <span class="tag ${pClass}">${esc(c.priority)}</span>
           <span class="tag">${esc(c.place)}</span>
-          ${c.escalated && c.status === "open" ? `<span class="tag tag-escalated">Escalated</span>` : ""}
+          ${c.escalated ? `<span class="tag tag-escalated">Escalated</span>` : ""}
         </div>
         <div class="item-actions">
           <span class="report-count">Reports: ${c.reports}</span>
-          ${c.status === "open"
-            ? `<button type="button" class="btn btn-resolve" data-resolve="${esc(c.id)}">Resolve</button>`
-            : `<span class="tag tag-low">Resolved</span>`}
+          <button type="button" class="btn btn-resolve" data-resolve="${esc(c.id)}">Resolve</button>
         </div>
       </div>`;
-  }).join("") : `<p class="empty">No complaints yet. Try typing one above.</p>`;
+  }).join("") : `<p class="empty">No active complaints.</p>`;
 
   const nList = document.getElementById("noticesList");
-  nList.innerHTML = state.notices.length ? state.notices.map((n) => `
+  nList.innerHTML = visibleNotices.length ? visibleNotices.map((n) => `
     <div class="item">
       <div class="item-meta">
         <span class="tag tag-deadline">Deadline: ${esc(n.deadline)}</span>
       </div>
       <ul class="task-list">
-        ${n.tasks.map((t, i) => `
+        ${n.visibleTasks.map((t) => `
           <li>
             <label>
-              <input type="checkbox" ${t.done ? "checked" : ""} data-notice="${esc(n.id)}" data-idx="${i}" />
+              <input type="checkbox" data-notice="${esc(n.id)}" data-idx="${t.i}" />
               <span>${esc(t.text)}</span>
             </label>
           </li>`).join("")}
       </ul>
-    </div>`).join("") : `<p class="empty">No notices yet. Try pasting an announcement above.</p>`;
+    </div>`).join("") : `<p class="empty">No active notices or tasks.</p>`;
 
   const logEl = document.getElementById("agentLog");
   logEl.innerHTML = state.logs.length ? state.logs.map((l) => `
@@ -307,6 +374,12 @@ clearLogBtn.addEventListener("click", () => {
 });
 
 document.addEventListener("click", (e) => {
+  const tab = e.target.closest("[data-tab]");
+  if (tab) {
+    currentTab = tab.dataset.tab;
+    render();
+    return;
+  }
   const chip = e.target.closest("[data-example]");
   if (chip) {
     inputEl.value = chip.dataset.example;
