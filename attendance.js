@@ -76,6 +76,7 @@
     if (!ap.base) ap.base = {};
     if (ap.semStart === undefined) ap.semStart = "";
     if (!Array.isArray(ap.holidays)) ap.holidays = [];
+    if (!Array.isArray(ap.chat)) ap.chat = [];
     if (!ap.timetable || ap.ttVersion !== TT_VERSION) {
       ap.timetable = cloneTT();
       ap.batch = 2;
@@ -317,6 +318,20 @@
           <span class="muted">${stats.totalT ? `Based on ${stats.totalA}/${stats.totalT} marked classes.` : "Mark at least one class first."}</span>
         </div>
         ${aiAdvice ? `<div class="at-ai-box">${esc(aiAdvice)}</div>` : ""}
+        <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px;display:flex;flex-direction:column;gap:8px;">
+          <div class="at-group" style="justify-content:space-between;">
+            <strong>Ask AI</strong>
+            ${ap.chat.length ? `<button type="button" class="btn btn-ghost" data-at="clear-chat" style="padding:3px 9px;font-size:0.78rem;">Clear</button>` : ""}
+          </div>
+          <div class="at-group">
+            ${["Can I skip Friday?", "Which subject is most at risk?", "How many classes can I miss overall?"].map((q) => `<button type="button" class="chip" data-at="ask-chip" data-q="${esc(q)}">${esc(q)}</button>`).join("")}
+          </div>
+          ${ap.chat.length ? `<div class="lm-doubt-msgs">${ap.chat.map((m) => `<div class="lm-msg ${m.role === "user" ? "me" : "ai"}">${esc(m.text)}</div>`).join("")}</div>` : ""}
+          <form data-at-chat class="input-row">
+            <input name="q" type="text" class="inline-select" style="flex:1;" placeholder="Ask e.g. Can I skip Friday?" autocomplete="off" />
+            <button type="submit" class="btn btn-secondary" ${busy ? "disabled" : ""}>${busy ? "..." : "Ask"}</button>
+          </form>
+        </div>
       </div>
 
       <details class="at-card">
@@ -348,6 +363,38 @@
     draw();
   };
 
+  async function askAttendanceQuestion(q) {
+    const ap = store();
+    if (!q || busy) return;
+    ap.chat.push({ role: "user", text: q });
+    busy = true; message = ""; saveState(); draw();
+    try {
+      const stats = computeStats(ap);
+      const rem = countRemainingClasses(ap);
+      const ttText = [1, 2, 3, 4, 5, 6].map((d) => {
+        const list = (ap.timetable[d] || []).filter((c) => c.group === "L" || c.group === "P2" || c.group === "T2");
+        return `${DAY_NAMES[d]}: ${list.length ? list.map((c) => `${c.code} (${c.slot} ${c.group})`).join(", ") : "None"}`;
+      }).join("\n");
+      const subText = stats.list.map((s) => `${s.code} (${s.name}): ${s.attended}/${s.total} (${s.total ? (100 * s.attended / s.total).toFixed(1) + "%" : "no data"}) - ${adviceText(s.attended, s.total)}`).join("\n");
+      const out = await askAi(`You are a concise attendance assistant.
+Use ONLY the exact data provided below. NEVER invent numbers. If required data is missing (e.g. no classes marked or semester dates not set), say so clearly. Keep your answer short (2-4 lines, plain text).
+Today: ${dayKey(new Date())} (${DAY_NAMES[new Date().getDay()]})
+Semester start: ${ap.semStart || "Not set"} | Semester end: ${ap.semEnd || "Not set"}
+Holidays: ${ap.holidays.length ? ap.holidays.join(", ") : "None set"}
+Remaining: ${rem ? `${rem.days} teaching days, ${rem.classes} classes` : "Unknown (end date not set)"}
+Overall: ${stats.totalA}/${stats.totalT} (${stats.totalT ? stats.overallPct.toFixed(1) + "%" : "no data"})
+Subjects:\n${subText}
+Timetable (L, P2, T2):\n${ttText}
+Student question: ${q}
+Return JSON {"answer": string}`);
+      ap.chat.push({ role: "ai", text: out.answer || "No answer received." });
+      saveState();
+    } catch (err) {
+      message = err.message;
+    }
+    busy = false; draw();
+  }
+
   document.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-at]");
     if (!b || !visible()) return;
@@ -356,6 +403,8 @@
     message = "";
 
     if (act === "today") { viewDate = dayKey(new Date()); draw(); }
+    else if (act === "clear-chat") { ap.chat = []; saveState(); draw(); }
+    else if (act === "ask-chip") { askAttendanceQuestion(b.dataset.q); }
     else if (act === "mark") {
       if (!ap.marks[viewDate]) ap.marks[viewDate] = {};
       const id = b.dataset.id, st = b.dataset.st;
@@ -431,7 +480,14 @@ Return JSON {"advice": string}`);
   });
 
   document.addEventListener("submit", (e) => {
-    if (!e.target.matches("[data-at-addtt]") || !visible()) return;
+    if (!visible()) return;
+    if (e.target.matches("[data-at-chat]")) {
+      e.preventDefault();
+      const q = String(new FormData(e.target).get("q") || "").trim();
+      if (q) askAttendanceQuestion(q);
+      return;
+    }
+    if (!e.target.matches("[data-at-addtt]")) return;
     e.preventDefault();
     const ap = store();
     const fd = new FormData(e.target);
