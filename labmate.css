@@ -123,6 +123,15 @@
   background: #ffffff;
 }
 .lm-sample-tag { display: inline-block; font-size: 0.7rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: #fef3c7; color: #92400e; white-space: nowrap; }
+.lm-graph-badge { display: inline-block; font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; white-space: nowrap; margin-top: 4px; }
+.lm-graph-yes { background: #dbeafe; color: #1e40af; }
+.lm-graph-no { background: var(--surface-alt); color: var(--muted); }
+.lm-verdict-ok { color: #16a34a; font-weight: 800; }
+.lm-verdict-warn { color: #dc2626; font-weight: 800; }
+.lm-calc-row { padding: 9px 11px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); font-size: 0.86rem; line-height: 1.55; white-space: pre-line; }
+body.dark .lm-graph-yes { background: #1e3a8a; color: #dbeafe; }
+body.dark .lm-verdict-ok { color: #4ade80; }
+body.dark .lm-verdict-warn { color: #f87171; }
 .lm-row-sample td { background: rgba(245, 158, 11, 0.08); }
 .lm-diagram-wrap { display: flex; flex-direction: column; gap: 8px; }
 .lm-diagram-img { max-width: 100%; border-radius: 10px; border: 1px solid var(--border); background: #fff; padding: 6px; }
