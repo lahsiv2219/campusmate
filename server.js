@@ -6,6 +6,7 @@ const path = require("path");
 
 const PORT = 3000;
 const MODEL = "gemini-3.5-flash-lite";
+const VERIFY_FALLBACK_MODEL = "gemini-3.6-flash";
 const PAPER_MODEL = "gemini-3.8-flash";
 const FILES = { "index.html": "text/html", "style.css": "text/css", "exam.css": "text/css", "attendance.css": "text/css", "labmate.css": "text/css", "app.js": "text/javascript", "features.js": "text/javascript", "ai.js": "text/javascript", "syllabus.js": "text/javascript", "exam.js": "text/javascript", "attendance.js": "text/javascript", "labmate.js": "text/javascript" };
 const PYQ_DIR = path.join(__dirname, "pyqs");
@@ -49,27 +50,28 @@ function readKey() {
 }
 
 // General AI call used by the study features (prompt plus optional photos/PDFs).
-async function callGemini(model, prompt, files, timeoutMs) {
+async function callGemini(model, prompt, files, timeoutMs, maxAttempts = 2) {
   const key = readKey();
   if (!key) throw new Error("No key found. Check the .env file.");
   const start = Date.now();
   const parts = [{ text: prompt }, ...files.map((f) => ({ inlineData: { mimeType: f.mime, data: f.data } }))];
   let res;
-  try {
-    for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
       res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json" } }),
         signal: AbortSignal.timeout(timeoutMs)
       });
-      if (res.status !== 503) break; // 503 = busy, so try once more
+      if (res.status !== 503 || attempt + 1 >= maxAttempts) break;
       await new Promise((r) => setTimeout(r, 3000));
+    } catch (err) {
+      const retryTimeout = err.name === "TimeoutError" && attempt + 1 < maxAttempts;
+      const secs = ((Date.now() - start) / 1000).toFixed(1);
+      console.log(`AI call | model=${model} | time=${secs}s | status=${err.name === "TimeoutError" ? "TIMEOUT" : "ERROR"}${retryTimeout ? " (retrying)" : ""}`);
+      if (!retryTimeout) throw err;
     }
-  } catch (err) {
-    const secs = ((Date.now() - start) / 1000).toFixed(1);
-    console.log(`AI call | model=${model} | time=${secs}s | status=${err.name === "TimeoutError" ? "TIMEOUT" : "ERROR"}`);
-    throw err;
   }
   const secs = ((Date.now() - start) / 1000).toFixed(1);
   console.log(`AI call | model=${model} | time=${secs}s | status=${res.status}`);
@@ -79,9 +81,22 @@ async function callGemini(model, prompt, files, timeoutMs) {
 }
 
 async function askAi(prompt, files, useVerifyModel = false) {
-  return useVerifyModel
-    ? callGemini(PAPER_MODEL, prompt, files, 90000)
-    : callGemini(MODEL, prompt, files, 60000);
+  if (!useVerifyModel) return callGemini(MODEL, prompt, files, 60000);
+  const chain = [
+    { model: PAPER_MODEL, timeout: 90000, attempts: 2 },
+    { model: VERIFY_FALLBACK_MODEL, timeout: 60000, attempts: 1 },
+    { model: MODEL, timeout: 60000, attempts: 1 }
+  ];
+  for (const step of chain) {
+    try {
+      const out = await callGemini(step.model, prompt, files, step.timeout, step.attempts);
+      if (out && typeof out === "object" && !Array.isArray(out)) out._verifiedModel = step.model;
+      return out;
+    } catch (err) {
+      console.log(`Verify fallback after ${step.model}: ${err.message}`);
+    }
+  }
+  throw new Error("AI is busy, try later");
 }
 
 function send(res, status, type, body) {

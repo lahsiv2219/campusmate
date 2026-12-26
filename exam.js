@@ -205,7 +205,7 @@ Write maths in plain text with Unicode symbols (e.g. d^2y/dx^2, √, ∫, π, θ
       </header>
       <div class="ex-hide-print" style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <span class="ex-pyq-badge ${paper._pyqUsed ? "ex-pyq-yes" : "ex-pyq-no"}">${paper._pyqUsed ? "✓ Based on MMMUT past paper" : "No past paper yet"}</span>
-        ${paper._verified ? `<span class="ex-pyq-badge ex-pyq-yes">✓ Verified</span>` : ""}
+        ${paper._verified ? `<span class="ex-pyq-badge ex-pyq-yes">✓ Verified (${esc(paper._verifiedModel || "AI")})</span>` : ""}
       </div>
       ${renderBody(paper)}
       <div class="ex-paper-actions">
@@ -582,7 +582,8 @@ Return JSON {"questions": [{"title": string, "parts": [{"label": "a", "q": strin
       _uniMaxMarks: paper._uniMaxMarks,
       _uniNote: paper._uniNote,
       _compulsoryA: paper._compulsoryA,
-      _verified: true
+      _verified: true,
+      _verifiedModel: checked._verifiedModel || "gemini-3.8-flash"
     };
     return () => { paper = verified; };
   });
