@@ -12,6 +12,7 @@ const ROLE_CODES = {
 };
 const DEPTS = ["Electrical", "Plumbing", "IT", "Cleaning", "Mess", "General"];
 const PRIORITIES = ["High", "Medium", "Low"];
+const PRIORITY_XP = { High: 30, Medium: 20, Low: 10 };
 
 const state = loadState();
 let currentTab = "active";
@@ -61,6 +62,8 @@ function loadState() {
       saved.userProgress = saved.userProgress || {};
       (saved.complaints || []).forEach((c) => {
         if (!Array.isArray(c.reporters)) c.reporters = [];
+        if (!Array.isArray(c.studentConfirmed)) c.studentConfirmed = [];
+        if (!Array.isArray(c.xpAwardedTo)) c.xpAwardedTo = c.xpAwarded ? [...c.reporters] : [];
       });
       (saved.notices || []).forEach((n) => (n.tasks || []).forEach((t) => {
         if (t.done && t.awarded === undefined) t.awarded = true;
@@ -339,19 +342,28 @@ async function finishResolveWithPhoto(file) {
     c.status = "resolved";
     c.inProgress = false;
     c.completedAt = Date.now();
-    const awardedNow = !c.xpAwarded;
-    if (awardedNow) {
+    if (!Array.isArray(c.xpAwardedTo)) c.xpAwardedTo = c.xpAwarded ? [...(c.reporters || [])] : [];
+    const xpAmt = PRIORITY_XP[c.priority] || 10;
+    const newlyAwarded = [];
+    if (!c.xpAwarded) {
+      (c.reporters || []).forEach((u) => {
+        if (!c.xpAwardedTo.includes(u)) {
+          c.xpAwardedTo.push(u);
+          getProgress(u).xp += xpAmt;
+          newlyAwarded.push(u);
+        }
+      });
       c.xpAwarded = true;
-      (c.reporters || []).forEach((u) => { getProgress(u).xp += 10; });
     }
-    addLog("Resolved", c.text, "Resolved by staff with after photo. +10 XP to reporter(s).");
+    addLog("Resolved", c.text, `Resolved by staff with after photo. +${xpAmt} XP (${c.priority}) to eligible reporter(s).`);
     if (!saveState()) {
       c.afterPhoto = prevAfter;
       c.status = "open";
       c.completedAt = null;
-      if (awardedNow) {
+      if (newlyAwarded.length) {
         c.xpAwarded = false;
-        (c.reporters || []).forEach((u) => { getProgress(u).xp = Math.max(0, getProgress(u).xp - 10); });
+        c.xpAwardedTo = c.xpAwardedTo.filter((u) => !newlyAwarded.includes(u));
+        newlyAwarded.forEach((u) => { getProgress(u).xp = Math.max(0, getProgress(u).xp - xpAmt); });
       }
       state.logs.shift();
       return;
@@ -550,6 +562,8 @@ function render() {
 
   if (isRecords) {
     document.getElementById("recordsList").innerHTML = myComplaints.length ? myComplaints.map((c) => {
+      const confirmedList = c.studentConfirmed || [];
+      const iConfirmed = confirmedList.includes(me);
       const statusLabel = c.status === "resolved" ? "Resolved" : (c.inProgress ? "Working on it" : "Not resolved");
       const statusClass = c.status === "resolved" ? "tag-low" : (c.inProgress ? "tag-deadline" : "tag-medium");
       return `
@@ -560,10 +574,15 @@ function render() {
             <span class="tag">${esc(c.department)}</span>
             <span class="tag tag-${c.priority.toLowerCase()}">${esc(c.priority)}</span>
             <span class="report-count">Reports: ${c.reports}</span>
+            ${c.confirmedByStudent ? `<span class="tag tag-low">Confirmed by student</span>` : ""}
+            ${c.status === "open" && iConfirmed ? `<span class="tag tag-deadline">Confirmed (${confirmedList.length}/${(c.reporters || []).length})</span>` : ""}
             ${c.higherAuthority ? `<span class="tag tag-authority">Higher authority</span>` : ""}
           </div>
           <div class="item-actions">
             <div class="admin-controls">
+              ${c.status === "open" && !iConfirmed
+                ? `<button type="button" class="btn btn-resolve" data-student-resolve="${esc(c.id)}">Mark as resolved</button>`
+                : ""}
               <button type="button" class="btn btn-working" data-report-again="${esc(c.id)}">Report again</button>
               <button type="button" class="btn btn-authority ${c.higherAuthority ? "active" : ""}" data-authority="${esc(c.id)}">${c.higherAuthority ? "Flagged: Higher authority" : "Complain to higher authority"}</button>
             </div>
@@ -802,12 +821,37 @@ document.addEventListener("click", (e) => {
     }
     return;
   }
+  const sResBtn = e.target.closest("[data-student-resolve]");
+  if (sResBtn) {
+    const me = state.currentUser && state.currentUser.username;
+    const c = state.complaints.find((x) => x.id === sResBtn.dataset.studentResolve);
+    if (c && me && c.status === "open") {
+      if (!Array.isArray(c.studentConfirmed)) c.studentConfirmed = [];
+      if (!c.studentConfirmed.includes(me)) c.studentConfirmed.push(me);
+      const reporters = c.reporters && c.reporters.length ? c.reporters : [me];
+      const allConfirmed = reporters.every((u) => c.studentConfirmed.includes(u));
+      if (allConfirmed) {
+        c.status = "resolved";
+        c.inProgress = false;
+        c.confirmedByStudent = true;
+        c.completedAt = Date.now();
+        addLog("Resolved", c.text, "Confirmed by student (0 XP).");
+      } else {
+        addLog("Confirmed", c.text, `Confirmed by ${me} (${c.studentConfirmed.length}/${reporters.length}, waiting for all reporters, 0 XP).`);
+      }
+      saveState();
+      render();
+    }
+    return;
+  }
   const againBtn = e.target.closest("[data-report-again]");
   if (againBtn) {
     const c = state.complaints.find((x) => x.id === againBtn.dataset.reportAgain);
     if (c) {
       c.status = "open";
       c.inProgress = false;
+      c.confirmedByStudent = false;
+      c.studentConfirmed = [];
       c.reports += 1;
       addLog("Reported again", c.text, `Reopened/bumped by student (Reports: ${c.reports}, no extra XP).`);
       saveState();
