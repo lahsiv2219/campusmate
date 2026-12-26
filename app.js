@@ -13,6 +13,12 @@ const ROLE_CODES = {
 const DEPTS = ["Electrical", "Plumbing", "IT", "Cleaning", "Mess", "General"];
 const PRIORITIES = ["High", "Medium", "Low"];
 const PRIORITY_XP = { High: 30, Medium: 20, Low: 10 };
+const REWARDS = [
+  { id: "snack", name: "Cafeteria snack", cost: 100, code: "SNK" },
+  { id: "tea", name: "Tea/Coffee", cost: 50, code: "TEA" },
+  { id: "book", name: "Library extra book", cost: 150, code: "LIB" },
+  { id: "pass", name: "Event priority pass", cost: 200, code: "EVT" }
+];
 const MEAL_XP = { lunch: 10, dinner: 10, breakfast: 5, snacks: 5 };
 const MEAL_LIST = [
   { key: "breakfast", label: "Breakfast" },
@@ -110,11 +116,24 @@ function renderMessHeadcount(targetId, dateBadgeId) {
 
 function getProgress(username) {
   if (!state.userProgress) state.userProgress = {};
-  if (!state.userProgress[username]) state.userProgress[username] = { xp: 0, ticks: {}, mess: {}, messXpAwarded: {}, messRatings: {} };
-  if (!state.userProgress[username].mess) state.userProgress[username].mess = {};
-  if (!state.userProgress[username].messXpAwarded) state.userProgress[username].messXpAwarded = {};
-  if (!state.userProgress[username].messRatings) state.userProgress[username].messRatings = {};
-  return state.userProgress[username];
+  if (!state.userProgress[username]) {
+    state.userProgress[username] = { xp: 0, balance: 0, xpHistory: [], ticks: {}, mess: {}, messXpAwarded: {}, messRatings: {} };
+  }
+  const p = state.userProgress[username];
+  if (p.balance === undefined) p.balance = p.xp || 0;
+  if (!Array.isArray(p.xpHistory)) p.xpHistory = [];
+  if (!p.mess) p.mess = {};
+  if (!p.messXpAwarded) p.messXpAwarded = {};
+  if (!p.messRatings) p.messRatings = {};
+  return p;
+}
+
+function addXp(username, delta, reason) {
+  if (!delta) return;
+  const p = getProgress(username);
+  p.xp = Math.max(0, (p.xp || 0) + delta);
+  p.balance = Math.max(0, (p.balance || 0) + delta);
+  p.xpHistory.unshift({ at: Date.now(), delta, reason });
 }
 
 function renderMenuAndRatingsStaffAdmin(editorId, ratingsId) {
@@ -177,6 +196,7 @@ function loadState() {
       saved.users = saved.users || [];
       saved.currentUser = saved.currentUser || null;
       saved.userProgress = saved.userProgress || {};
+      saved.coupons = saved.coupons || [];
       (saved.complaints || []).forEach((c) => {
         if (!Array.isArray(c.reporters)) c.reporters = [];
         if (!Array.isArray(c.studentConfirmed)) c.studentConfirmed = [];
@@ -482,7 +502,7 @@ async function finishResolveWithPhoto(file) {
       (c.reporters || []).forEach((u) => {
         if (!c.xpAwardedTo.includes(u)) {
           c.xpAwardedTo.push(u);
-          getProgress(u).xp += xpAmt;
+          addXp(u, xpAmt, `Complaint resolved (${c.priority}): ${c.text}`);
           newlyAwarded.push(u);
         }
       });
@@ -496,7 +516,12 @@ async function finishResolveWithPhoto(file) {
       if (newlyAwarded.length) {
         c.xpAwarded = false;
         c.xpAwardedTo = c.xpAwardedTo.filter((u) => !newlyAwarded.includes(u));
-        newlyAwarded.forEach((u) => { getProgress(u).xp = Math.max(0, getProgress(u).xp - xpAmt); });
+        newlyAwarded.forEach((u) => {
+          const p = getProgress(u);
+          p.xp = Math.max(0, p.xp - xpAmt);
+          p.balance = Math.max(0, p.balance - xpAmt);
+          p.xpHistory.shift();
+        });
       }
       state.logs.shift();
       return;
@@ -519,7 +544,7 @@ function toggleTask(noticeId, idx) {
   if (tick.done && !tick.awarded) {
     tick.awarded = true;
     tick.completedAt = Date.now();
-    prog.xp += 10;
+    addXp(me, 10, `Completed task: ${n.tasks[idx].text}`);
     addLog("Task update", n.tasks[idx].text, "Checked off and moved to Completed. +10 XP.");
   } else if (tick.done) {
     tick.completedAt = Date.now();
@@ -698,16 +723,54 @@ function render() {
   const isCompleted = currentTab === "completed";
   const isRecords = currentTab === "records";
   const isMess = currentTab === "mess";
+  const isRewards = currentTab === "rewards";
   document.getElementById("dayCount").textContent = state.day;
   document.getElementById("xpCount").textContent = prog.xp;
   const pct = prog.xp === 0 ? 0 : (prog.xp % 100 === 0 ? 100 : prog.xp % 100);
   document.getElementById("xpFill").style.width = `${pct}%`;
   if (prog.xp > lastXp) showXpPopup(prog.xp - lastXp);
   lastXp = prog.xp;
-  document.getElementById("activeView").hidden = isCompleted || isRecords || isMess;
+  document.getElementById("activeView").hidden = isCompleted || isRecords || isMess || isRewards;
   document.getElementById("messView").hidden = !isMess;
+  document.getElementById("rewardsView").hidden = !isRewards;
   document.getElementById("recordsView").hidden = !isRecords;
   document.getElementById("completedView").hidden = !isCompleted;
+
+  if (isRewards) {
+    const level = Math.floor(prog.xp / 100) + 1;
+    const doneTasksCount = Object.values(prog.ticks).filter((t) => t && t.done).length;
+    document.getElementById("rewardLifetime").textContent = prog.xp;
+    document.getElementById("rewardBalance").textContent = prog.balance;
+    document.getElementById("rewardLevel").textContent = level;
+    document.getElementById("rewardLevelFill").style.width = `${prog.xp % 100}%`;
+    document.getElementById("rewardsList").innerHTML = REWARDS.map((r) => `
+      <div class="item">
+        <div class="item-actions">
+          <div><p class="item-title">${esc(r.name)}</p><span class="muted">${r.cost} XP • Demo - needs college approval</span></div>
+          <button type="button" class="btn btn-secondary" data-redeem="${r.id}" ${prog.balance < r.cost ? "disabled" : ""}>Redeem</button>
+        </div>
+      </div>`).join("");
+    const myCoupons = (state.coupons || []).filter((c) => c.user === me);
+    document.getElementById("myCouponsList").innerHTML = myCoupons.length ? myCoupons.map((c) => `
+      <div class="item">
+        <div class="item-actions">
+          <span><strong>${esc(c.reward)}</strong> — <code>${esc(c.code)}</code></span>
+          <span class="tag ${c.used ? "tag-low" : "tag-deadline"}">${c.used ? "Used" : "Active"}</span>
+        </div>
+      </div>`).join("") : `<p class="empty">No coupons redeemed yet.</p>`;
+    document.getElementById("badgesList").innerHTML = getBadges(prog.xp, myComplaints, doneTasksCount).map((b) =>
+      `<span class="badge ${b.earned ? "earned" : ""}">${b.earned ? "★ " : ""}${esc(b.name)}</span>`
+    ).join("");
+    const board = [...SAMPLE_LEADERBOARD, { name: `${me} (You)`, xp: prog.xp, me: true }].sort((a, b) => b.xp - a.xp);
+    document.getElementById("leaderboardList").innerHTML = board.map((u, i) => `
+      <li class="${u.me ? "me" : ""}"><span>#${i + 1} ${esc(u.name)}</span><span>${u.xp} XP</span></li>`).join("");
+    document.getElementById("xpHistoryList").innerHTML = prog.xpHistory.length ? prog.xpHistory.map((h) => `
+      <div class="log-entry">
+        <strong>${h.delta >= 0 ? "+" : ""}${h.delta} XP</strong> — ${esc(h.reason)}
+        <span class="log-reason">${esc(formatCompletedTime(h.at))}</span>
+      </div>`).join("") : `<p class="empty">No XP history yet.</p>`;
+    return;
+  }
 
   if (isMess) {
     if (messDateInput) {
@@ -844,31 +907,6 @@ function render() {
       <strong>[${esc(l.time)}] ${esc(l.step)}:</strong> ${esc(l.detail)}
       <span class="log-reason">${esc(l.reason)}</span>
     </div>`).join("") : `<p class="empty">Agent decisions will appear here.</p>`;
-
-  document.getElementById("badgesList").innerHTML = getBadges(prog.xp, myComplaints, doneTasksCount).map((b) =>
-    `<span class="badge ${b.earned ? "earned" : ""}">${b.earned ? "★ " : ""}${esc(b.name)}</span>`
-  ).join("");
-
-  const board = [...SAMPLE_LEADERBOARD, { name: `${me} (You)`, xp: prog.xp, me: true }]
-    .sort((a, b) => b.xp - a.xp);
-  document.getElementById("leaderboardList").innerHTML = board.map((u, i) => `
-    <li class="${u.me ? "me" : ""}">
-      <span>#${i + 1} ${esc(u.name)}</span>
-      <span>${u.xp} XP</span>
-    </li>`).join("");
-
-  if (messDateInput) {
-    const d = messDateInput.value || new Date().toISOString().slice(0, 10);
-    const savedMeals = prog.mess[d] || {};
-    document.querySelectorAll("[data-meal]").forEach((cb) => {
-      cb.checked = !!savedMeals[cb.dataset.meal];
-    });
-    const earned = prog.messXpAwarded[d] || 0;
-    if (messStatus) {
-      messStatus.textContent = `XP earned for ${d}: ${earned} (max 2 highest-value meals).`;
-    }
-    renderStudentMenuAndRatings(prog, d);
-  }
 }
 
 form.addEventListener("submit", handleSubmit);
@@ -891,7 +929,7 @@ saveMessBtn.addEventListener("click", () => {
   const prevXp = prog.messXpAwarded[dateKey] || 0;
   const delta = topTwoXp - prevXp;
   prog.messXpAwarded[dateKey] = topTwoXp;
-  prog.xp = Math.max(0, prog.xp + delta);
+  addXp(me, delta, `Mess skip informed for ${dateKey}`);
   addLog("Mess update", `Saved for ${dateKey}`, `Not eating in mess (${topTwoXp} XP for top 2 meals; change: ${delta >= 0 ? "+" : ""}${delta} XP).`);
   saveState();
   render();
@@ -980,7 +1018,43 @@ photoModal.addEventListener("click", (e) => {
   if (e.target === photoModal) { photoModal.hidden = true; modalImg.src = ""; }
 });
 
+const staffCouponForm = document.getElementById("staffCouponForm");
+if (staffCouponForm) {
+  staffCouponForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const inp = document.getElementById("staffCouponInput");
+    const msg = document.getElementById("staffCouponMsg");
+    const code = inp.value.trim().toUpperCase();
+    if (!code) { msg.textContent = "Enter a coupon code."; return; }
+    const c = (state.coupons || []).find((x) => x.code.toUpperCase() === code);
+    if (!c) { msg.textContent = "Coupon code not found."; return; }
+    if (c.used) { msg.textContent = `Coupon ${c.code} was already used.`; return; }
+    c.used = true;
+    c.usedAt = Date.now();
+    msg.textContent = `Marked ${c.code} (${c.reward} for ${c.user}) as used.`;
+    inp.value = "";
+    saveState();
+  });
+}
+
 document.addEventListener("click", (e) => {
+  const redeemBtn = e.target.closest("[data-redeem]");
+  if (redeemBtn) {
+    const me = state.currentUser && state.currentUser.username;
+    const reward = REWARDS.find((r) => r.id === redeemBtn.dataset.redeem);
+    if (!me || !reward) return;
+    const prog = getProgress(me);
+    if (prog.balance < reward.cost) return;
+    prog.balance -= reward.cost;
+    const code = `CM-${reward.code}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    if (!state.coupons) state.coupons = [];
+    state.coupons.unshift({ code, reward: reward.name, user: me, cost: reward.cost, at: Date.now(), used: false, usedAt: null });
+    prog.xpHistory.unshift({ at: Date.now(), delta: -reward.cost, reason: `Redeemed ${reward.name} (${code})` });
+    addLog("Reward redeemed", reward.name, `Coupon ${code} issued (-${reward.cost} balance, lifetime unchanged).`);
+    saveState();
+    render();
+    return;
+  }
   const zoom = e.target.closest("[data-zoom]");
   if (zoom) {
     modalImg.src = zoom.dataset.zoom;

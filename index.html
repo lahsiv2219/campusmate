@@ -63,6 +63,7 @@
     <div class="tabs" role="tablist" aria-label="View filter">
       <button type="button" class="tab active" role="tab" aria-selected="true" data-tab="active">Active</button>
       <button type="button" class="tab" role="tab" aria-selected="false" data-tab="mess">Mess</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="rewards">XP &amp; Rewards</button>
       <button type="button" class="tab" role="tab" aria-selected="false" data-tab="records">My Records</button>
       <button type="button" class="tab" role="tab" aria-selected="false" data-tab="completed">Completed</button>
     </div>
@@ -112,22 +113,13 @@
       </section>
     </div>
 
-    <div class="grid-main">
+    <div class="grid-main" style="grid-template-columns:1fr;">
       <section class="card">
         <div class="card-head">
           <h2><span class="sec-icon" aria-hidden="true">🤖</span>Agent Log</h2>
           <button type="button" id="clearLogBtn" class="btn btn-ghost">Clear</button>
         </div>
         <div id="agentLog" class="log-list"></div>
-      </section>
-
-      <section class="card">
-        <div class="card-head">
-          <h2><span class="sec-icon" aria-hidden="true">🏆</span>XP, Badges &amp; Leaderboard</h2>
-        </div>
-        <div id="badgesList" class="badges"></div>
-        <h3 class="mini-title">Leaderboard <span class="muted">(others are sample data)</span></h3>
-        <ul id="leaderboardList" class="leaderboard"></ul>
       </section>
     </div>
 
@@ -164,6 +156,31 @@
       <div id="studentMenuRatings" class="list" style="margin-top:14px;"></div>
     </section>
 
+    <section id="rewardsView" class="card" hidden>
+      <div class="stats-grid">
+        <div class="stat-card card"><span class="stat-label">Lifetime XP</span><strong id="rewardLifetime" class="stat-num">0</strong></div>
+        <div class="stat-card card"><span class="stat-label">Spendable Balance</span><strong id="rewardBalance" class="stat-num stat-ok">0</strong></div>
+        <div class="stat-card card"><span class="stat-label">Level</span><strong id="rewardLevel" class="stat-num">1</strong></div>
+      </div>
+      <div class="xp-bar" style="height:10px;margin-bottom:16px;" aria-label="Level progress"><div id="rewardLevelFill" class="xp-fill"></div></div>
+      <div class="grid-main">
+        <div>
+          <h3 class="mini-title">Rewards <span class="muted">(Demo - needs college approval)</span></h3>
+          <div id="rewardsList" class="list"></div>
+          <h3 class="mini-title" style="margin-top:16px;">My Coupons</h3>
+          <div id="myCouponsList" class="list"></div>
+        </div>
+        <div>
+          <h3 class="mini-title">Badges</h3>
+          <div id="badgesList" class="badges"></div>
+          <h3 class="mini-title">Leaderboard <span class="muted">(others are sample data)</span></h3>
+          <ul id="leaderboardList" class="leaderboard"></ul>
+          <h3 class="mini-title" style="margin-top:16px;">XP History</h3>
+          <div id="xpHistoryList" class="log-list"></div>
+        </div>
+      </div>
+    </section>
+
     <section id="recordsView" class="card" hidden>
       <h2 class="completed-title">My Records</h2>
       <div id="recordsList" class="list"></div>
@@ -196,6 +213,16 @@
           <h2><span class="sec-icon" aria-hidden="true">🛠️</span>Open Complaints <span id="staffComplaintCount" class="count">0</span></h2>
         </div>
         <div id="staffComplaintsList" class="list"></div>
+      </section>
+      <section class="card" style="margin-top:18px;">
+        <div class="card-head">
+          <h2><span class="sec-icon" aria-hidden="true">🎟️</span>Redeem Student Coupon</h2>
+        </div>
+        <form id="staffCouponForm" class="input-row" novalidate>
+          <input id="staffCouponInput" type="text" placeholder="Enter coupon code (e.g. CM-TEA-1234)" autocomplete="off" />
+          <button type="submit" class="btn btn-secondary">Mark Used</button>
+        </form>
+        <p id="staffCouponMsg" class="report-count" style="margin:8px 0 0;"></p>
       </section>
       </div>
       <section id="staffMessView" class="card" hidden>
