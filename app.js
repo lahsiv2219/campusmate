@@ -248,6 +248,24 @@ function addLog(step, detail, reason) {
  * SINGLE ROUTING FUNCTION
  * Replace this function with an AI / LLM call later to upgrade CampusMate.
  */
+const STOP_WORDS = new Set(["there", "is", "are", "was", "were", "in", "on", "at", "to", "of", "a", "an", "the", "and", "or", "not", "no", "very", "too", "mess", "food", "issue", "problem"]);
+
+function getProblemWords(text) {
+  return new Set(
+    String(text).toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/)
+      .filter((w) => w.length > 1 && !STOP_WORDS.has(w))
+  );
+}
+
+function isSameProblem(a, b) {
+  const wa = getProblemWords(a);
+  const wb = getProblemWords(b);
+  if (!wa.size || !wb.size) return String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+  let overlap = 0;
+  wa.forEach((w) => { if (wb.has(w)) overlap += 1; });
+  return overlap / Math.max(wa.size, wb.size) >= 0.5;
+}
+
 function routeInput(rawText) {
   const text = rawText.trim();
   const lower = text.toLowerCase();
@@ -297,7 +315,7 @@ function routeInput(rawText) {
 
   let priority = "Low";
   let priorityReason = "Standard issue with no urgent hazard words.";
-  if (/\b(spark|sparking|fire|smoke|shock|short circuit|flood|burst|no power|urgent|emergency)\b/i.test(lower)) {
+  if (/\b(spark|sparking|fire|smoke|shock|short circuit|flood|burst|no power|urgent|emergency|insects?|worms?|cockroach(?:es)?|rats?|hairs?|stones?|glass(?:es)?|spoiled|stale|rotten|smells?|food poisoning)\b/i.test(lower)) {
     priority = "High";
     priorityReason = "Safety or urgent hazard keyword detected.";
   } else if (/\b(broken|not working|leak|leaking|no water|wifi|wi-fi|internet|ac|outage|blocked)\b/i.test(lower)) {
@@ -348,13 +366,11 @@ function handleSubmit(e) {
   result.steps.forEach((s) => addLog(s.step, s.detail, s.reason));
 
   const existing = state.complaints.find(
-    (c) => c.status === "open" && c.problemKey === result.problemKey && c.placeKey === result.placeKey
+    (c) => c.status === "open" && c.department === result.department && c.placeKey === result.placeKey && isSameProblem(c.text, raw)
   );
   if (existing) {
-    if (!existing.reporters.includes(me)) {
-      existing.reporters.push(me);
-      existing.reports = existing.reporters.length;
-    }
+    if (!existing.reporters.includes(me)) existing.reporters.push(me);
+    existing.reports += 1;
     const rank = { Low: 1, Medium: 2, High: 3 };
     if (rank[result.priority] > rank[existing.priority]) existing.priority = result.priority;
     addLog("Duplicate merge", `Merged into "${existing.text}" (Reports: ${existing.reports})`, "Same problem and location already open. Reporter added (no XP until resolved).");
