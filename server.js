@@ -6,7 +6,7 @@ const path = require("path");
 
 const PORT = 3000;
 const MODEL = "gemini-3.5-flash-lite";
-const FILES = { "index.html": "text/html", "style.css": "text/css", "app.js": "text/javascript", "features.js": "text/javascript", "ai.js": "text/javascript" };
+const FILES = { "index.html": "text/html", "style.css": "text/css", "app.js": "text/javascript", "features.js": "text/javascript", "ai.js": "text/javascript", "syllabus.js": "text/javascript", "exam.js": "text/javascript" };
 const DEPTS = ["Electrical", "Plumbing", "IT", "Cleaning", "Mess", "General"];
 const PRIORITIES = ["High", "Medium", "Low"];
 
@@ -18,6 +18,27 @@ function readKey() {
     } catch (_) {}
   }
   return "";
+}
+
+// General AI call used by the study features (prompt plus optional photos/PDFs).
+async function askAi(prompt, files) {
+  const key = readKey();
+  if (!key) throw new Error("No key found. Check the .env file.");
+  const parts = [{ text: prompt }, ...files.map((f) => ({ inlineData: { mimeType: f.mime, data: f.data } }))];
+  let res;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json" } }),
+      signal: AbortSignal.timeout(90000)
+    });
+    if (res.status !== 503) break; // 503 = busy, so try once more
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  if (!res.ok) throw new Error(res.status === 429 ? "Free AI limit reached. Wait a minute and try again." : `Google returned error ${res.status}`);
+  const body = await res.json();
+  return JSON.parse(body.candidates[0].content.parts.map((p) => p.text || "").join(""));
 }
 
 function send(res, status, type, body) {
@@ -55,14 +76,17 @@ New complaint: ${JSON.stringify(text)}`;
 http.createServer((req, res) => {
   // Only this laptop's own page may use the server.
   if (![`localhost:${PORT}`, `127.0.0.1:${PORT}`].includes(req.headers.host)) return send(res, 403, "text/plain", "Forbidden");
-  if (req.method === "POST" && req.url === "/api/triage") {
+  if (req.method === "POST" && (req.url === "/api/triage" || req.url === "/api/ai")) {
     if (!String(req.headers["content-type"]).startsWith("application/json")) return send(res, 415, "text/plain", "JSON only");
     let raw = "";
-    req.on("data", (c) => { raw += c; if (raw.length > 100000) req.destroy(); });
+    req.on("data", (c) => { raw += c; if (raw.length > (req.url === "/api/ai" ? 15000000 : 100000)) req.destroy(); });
     req.on("end", async () => {
       try {
-        const { text, open } = JSON.parse(raw);
-        send(res, 200, "application/json", JSON.stringify(await triage(String(text), Array.isArray(open) ? open : [])));
+        const { text, open, prompt, files } = JSON.parse(raw);
+        const out = req.url === "/api/ai"
+          ? await askAi(String(prompt), Array.isArray(files) ? files : [])
+          : await triage(String(text), Array.isArray(open) ? open : []);
+        send(res, 200, "application/json", JSON.stringify(out));
       } catch (err) {
         console.log("AI error:", err.message);
         send(res, 502, "application/json", JSON.stringify({ error: err.name === "TimeoutError" ? "AI took too long." : err.message }));
