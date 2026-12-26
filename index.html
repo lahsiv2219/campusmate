@@ -37,32 +37,25 @@
 
   <main class="container">
     <section id="authView" class="card auth-card">
-      <div class="tabs auth-tabs" role="tablist">
+      <div id="authTabs" class="tabs auth-tabs" role="tablist">
         <button type="button" class="tab active" data-auth-tab="login">Login</button>
-        <button type="button" class="tab" data-auth-tab="signup">Signup</button>
+        <button type="button" class="tab" data-auth-tab="signup">Student Signup</button>
+        <button type="button" class="tab" data-auth-tab="apply">Apply as staff</button>
       </div>
       <h2 id="authTitle">Login to CampusMate</h2>
-      <p class="subtitle auth-note">Demo only — stored locally in your browser.</p>
+      <p id="authNote" class="subtitle auth-note">Demo only — stored locally in your browser.</p>
       <form id="authForm" class="auth-form" novalidate>
+        <input id="authFullName" type="text" placeholder="Full name" autocomplete="name" hidden />
         <input id="authUser" type="text" placeholder="Username (e.g. ananya)" autocomplete="username" />
         <input id="authPass" type="password" placeholder="Password" autocomplete="current-password" />
-        <div id="signupFields" class="signup-fields" hidden>
-          <select id="authRole" aria-label="Role">
-            <option value="student">Student (User)</option>
-            <option value="staff">Staff</option>
-            <option value="admin">Admin</option>
-          </select>
-          <select id="authCode" aria-label="Role code" hidden></select>
-          <select id="authDept" aria-label="Staff department" hidden>
-            <option value="">Select Department</option>
-            <option value="Electrical">Electrical</option>
-            <option value="Plumbing">Plumbing</option>
-            <option value="IT">IT</option>
-            <option value="Cleaning">Cleaning</option>
-            <option value="Mess">Mess</option>
-            <option value="General">General</option>
-          </select>
-        </div>
+        <select id="authApplyDept" aria-label="Department" hidden>
+          <option value="Electrical">Electrical</option>
+          <option value="Plumbing">Plumbing</option>
+          <option value="IT">IT</option>
+          <option value="Cleaning">Cleaning</option>
+          <option value="Mess">Mess</option>
+          <option value="General">General</option>
+        </select>
         <button type="submit" id="authSubmitBtn" class="btn btn-primary">Login</button>
         <p id="authError" class="error-msg" role="alert"></p>
       </form>
@@ -292,6 +285,30 @@
           <div id="adminNoticesList" class="list"></div>
         </section>
       </div>
+      <section class="card" style="margin-top:18px;">
+        <div class="card-head">
+          <h2><span class="sec-icon" aria-hidden="true">👥</span>Manage Staff</h2>
+        </div>
+        <form id="addStaffForm" class="admin-notice-form" novalidate>
+          <div class="input-row">
+            <input id="staffNewUser" type="text" placeholder="Staff username" autocomplete="off" />
+            <input id="staffNewPass" type="password" placeholder="Temporary password" autocomplete="new-password" />
+            <select id="staffNewDept" class="inline-select" aria-label="Staff department">
+              <option value="Electrical">Electrical</option>
+              <option value="Plumbing">Plumbing</option>
+              <option value="IT">IT</option>
+              <option value="Cleaning">Cleaning</option>
+              <option value="Mess">Mess</option>
+              <option value="General">General</option>
+            </select>
+            <button type="submit" class="btn btn-primary">Add staff</button>
+          </div>
+          <p id="addStaffError" class="error-msg" role="alert"></p>
+        </form>
+        <div id="adminStaffList" class="list"></div>
+        <h3 class="mini-title" style="margin-top:14px;">Staff requests</h3>
+        <div id="adminStaffRequests" class="list"></div>
+      </section>
       </div>
       <section id="adminMessView" class="card" hidden>
         <div class="card-head">
@@ -313,5 +330,6 @@
   </div>
 
   <script src="app.js"></script>
+<script src="features.js"></script>
 </body>
 </html>

@@ -6,10 +6,6 @@ const SAMPLE_LEADERBOARD = [
   { name: "Rohan (sample data)", xp: 45 }
 ];
 
-const ROLE_CODES = {
-  staff: ["STAFF101", "STAFF102", "STAFF103"],
-  admin: ["ADMIN101", "ADMIN102", "ADMIN103"]
-};
 const DEPTS = ["Electrical", "Plumbing", "IT", "Cleaning", "Mess", "General"];
 const PRIORITIES = ["High", "Medium", "Low"];
 const PRIORITY_XP = { High: 30, Medium: 20, Low: 10 };
@@ -61,12 +57,26 @@ const photoModal = document.getElementById("photoModal");
 const modalImg = document.getElementById("modalImg");
 const closeModalBtn = document.getElementById("closeModalBtn");
 const authForm = document.getElementById("authForm");
+const authFullName = document.getElementById("authFullName");
 const authUser = document.getElementById("authUser");
 const authPass = document.getElementById("authPass");
-const authRole = document.getElementById("authRole");
-const authCode = document.getElementById("authCode");
-const authDept = document.getElementById("authDept");
+const authApplyDept = document.getElementById("authApplyDept");
 const authError = document.getElementById("authError");
+const addStaffForm = document.getElementById("addStaffForm");
+const staffNewUser = document.getElementById("staffNewUser");
+const staffNewPass = document.getElementById("staffNewPass");
+const staffNewDept = document.getElementById("staffNewDept");
+const addStaffError = document.getElementById("addStaffError");
+
+async function hashPassword(pw) {
+  const bytes = new TextEncoder().encode(String(pw));
+  const buf = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function hasAdmin() {
+  return (state.users || []).some((u) => u.role === "admin");
+}
 const logoutBtn = document.getElementById("logoutBtn");
 const staffNoticeForm = document.getElementById("staffNoticeForm");
 const staffNoticeInput = document.getElementById("staffNoticeInput");
@@ -198,6 +208,11 @@ function loadState() {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (saved) {
       saved.users = saved.users || [];
+      if (!saved.authMigratedV2) {
+        saved.users = saved.users.filter((u) => u.role === "student");
+        if (saved.currentUser && saved.currentUser.role !== "student") saved.currentUser = null;
+        saved.authMigratedV2 = true;
+      }
       saved.currentUser = saved.currentUser || null;
       saved.userProgress = saved.userProgress || {};
       saved.coupons = saved.coupons || [];
@@ -213,7 +228,7 @@ function loadState() {
       return saved;
     }
   } catch (_) {}
-  return { day: 0, xp: 0, complaints: [], notices: [], logs: [], users: [], currentUser: null, userProgress: {} };
+  return { day: 0, xp: 0, complaints: [], notices: [], logs: [], users: [], currentUser: null, userProgress: {}, authMigratedV2: true };
 }
 
 function saveState() {
@@ -592,20 +607,29 @@ function showXpPopup(delta) {
   pop.classList.add("show");
 }
 
-function populateCodeOptions() {
-  const codes = ROLE_CODES[authRole.value] || [];
-  authCode.innerHTML = codes.map((c) => `<option value="${c}">${c}</option>`).join("");
-  authCode.hidden = authMode !== "signup" || codes.length === 0;
-  if (authDept) authDept.hidden = authMode !== "signup" || authRole.value !== "staff";
-}
-
 function renderAuth() {
+  const tabs = document.getElementById("authTabs");
+  const title = document.getElementById("authTitle");
+  const note = document.getElementById("authNote");
+  const btn = document.getElementById("authSubmitBtn");
+  if (!hasAdmin()) {
+    tabs.hidden = true;
+    authFullName.hidden = true;
+    authApplyDept.hidden = true;
+    title.textContent = "Set up admin";
+    note.textContent = "One-time setup. Password is stored only as a SHA-256 hash.";
+    btn.textContent = "Create Admin";
+    return;
+  }
+  tabs.hidden = false;
   const isSignup = authMode === "signup";
+  const isApply = authMode === "apply";
+  authFullName.hidden = !isApply;
+  authApplyDept.hidden = !isApply;
   document.querySelectorAll("[data-auth-tab]").forEach((b) => b.classList.toggle("active", b.dataset.authTab === authMode));
-  document.getElementById("authTitle").textContent = isSignup ? "Create CampusMate Account" : "Login to CampusMate";
-  document.getElementById("authSubmitBtn").textContent = isSignup ? "Signup" : "Login";
-  document.getElementById("signupFields").hidden = !isSignup;
-  populateCodeOptions();
+  title.textContent = isApply ? "Apply as staff" : (isSignup ? "Student Signup" : "Login to CampusMate");
+  note.textContent = isApply ? "Admin approval is required before you can log in." : "Demo only — stored locally in your browser.";
+  btn.textContent = isApply ? "Submit application" : (isSignup ? "Signup" : "Login");
 }
 
 function renderStaff() {
@@ -669,6 +693,36 @@ function renderAdmin() {
       </div>
       <p class="item-title">${esc(n.text)}</p>
     </div>`).join("") : `<p class="empty">No notices posted.</p>`;
+
+  const staffListEl = document.getElementById("adminStaffList");
+  if (staffListEl) {
+    const staffUsers = (state.users || []).filter((u) => u.role === "staff" && u.status !== "pending");
+    staffListEl.innerHTML = staffUsers.length ? staffUsers.map((s) => `
+      <div class="item">
+        <div class="item-actions">
+          <span><strong>${esc(s.name || s.username)}</strong> <span class="muted">(@${esc(s.username)})</span> <span class="tag">${esc(s.department || "Unassigned")}</span></span>
+          <button type="button" class="btn btn-delete" data-remove-staff="${esc(s.username)}">Remove staff</button>
+        </div>
+      </div>`).join("") : `<p class="empty">No staff accounts yet.</p>`;
+  }
+  const reqEl = document.getElementById("adminStaffRequests");
+  if (reqEl) {
+    const pending = (state.users || []).filter((u) => u.role === "staff" && u.status === "pending");
+    reqEl.innerHTML = pending.length ? pending.map((p) => `
+      <div class="item">
+        <div class="item-actions">
+          <span><strong>${esc(p.name || p.username)}</strong> <span class="muted">(@${esc(p.username)})</span></span>
+          <span class="tag tag-medium">Pending</span>
+        </div>
+        <div class="admin-controls">
+          <select class="inline-select" data-req-dept="${esc(p.username)}" aria-label="Department">
+            ${DEPTS.map((d) => `<option value="${d}" ${p.department === d ? "selected" : ""}>${d}</option>`).join("")}
+          </select>
+          <button type="button" class="btn btn-resolve" data-approve-staff="${esc(p.username)}">Approve</button>
+          <button type="button" class="btn btn-delete" data-reject-staff="${esc(p.username)}">Reject</button>
+        </div>
+      </div>`).join("") : `<p class="empty">No pending staff requests.</p>`;
+  }
 }
 
 function render() {
@@ -969,9 +1023,32 @@ clearLogBtn.addEventListener("click", () => {
   render();
 });
 
-authRole.addEventListener("change", populateCodeOptions);
+if (addStaffForm) {
+  addStaffForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const username = staffNewUser.value.trim();
+    const password = staffNewPass.value;
+    const department = staffNewDept.value;
+    if (!username || !password || !department) {
+      addStaffError.textContent = "Enter username, temporary password, and department.";
+      return;
+    }
+    if (state.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
+      addStaffError.textContent = "Username already exists.";
+      return;
+    }
+    const passwordHash = await hashPassword(password);
+    state.users.push({ username, passwordHash, role: "staff", department });
+    addStaffError.textContent = "";
+    staffNewUser.value = "";
+    staffNewPass.value = "";
+    addLog("Staff added", username, `Added to ${department} by Admin.`);
+    saveState();
+    render();
+  });
+}
 
-authForm.addEventListener("submit", (e) => {
+authForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const username = authUser.value.trim();
   const password = authPass.value;
@@ -979,28 +1056,48 @@ authForm.addEventListener("submit", (e) => {
     authError.textContent = "Enter both username and password.";
     return;
   }
-  if (authMode === "signup") {
-    const role = authRole.value;
-    if (ROLE_CODES[role] && !ROLE_CODES[role].includes(authCode.value)) {
-      authError.textContent = `Select a valid code for ${role}.`;
+  const pwHash = await hashPassword(password);
+  if (!hasAdmin()) {
+    state.users.push({ username, passwordHash: pwHash, role: "admin", department: null });
+    state.currentUser = { username, role: "admin", department: null };
+    lastXp = getProgress(username).xp;
+  } else if (authMode === "apply") {
+    const fullName = authFullName.value.trim();
+    const department = authApplyDept.value;
+    if (!fullName || !department) {
+      authError.textContent = "Enter your full name and department.";
       return;
     }
-    const department = role === "staff" ? (authDept && authDept.value) : null;
-    if (role === "staff" && !department) {
-      authError.textContent = "Please select your Staff department.";
+    if (state.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
+      authError.textContent = "Username already exists.";
       return;
     }
+    state.users.push({ name: fullName, username, passwordHash: pwHash, role: "staff", department, status: "pending" });
+    authError.textContent = "Waiting for admin approval";
+    authFullName.value = "";
+    authUser.value = "";
+    authPass.value = "";
+    saveState();
+    return;
+  } else if (authMode === "signup") {
     if (state.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
       authError.textContent = "Username already exists. Try logging in.";
       return;
     }
-    state.users.push({ username, password, role, department });
-    state.currentUser = { username, role, department };
+    state.users.push({ username, passwordHash: pwHash, role: "student", department: null });
+    state.currentUser = { username, role: "student", department: null };
     lastXp = getProgress(username).xp;
   } else {
-    const found = state.users.find((u) => u.username.toLowerCase() === username.toLowerCase() && u.password === password);
+    const found = state.users.find((u) =>
+      u.username.toLowerCase() === username.toLowerCase() &&
+      (u.passwordHash ? u.passwordHash === pwHash : u.password === password)
+    );
     if (!found) {
       authError.textContent = "Wrong username or password.";
+      return;
+    }
+    if (found.status === "pending") {
+      authError.textContent = "Waiting for admin approval";
       return;
     }
     state.currentUser = { username: found.username, role: found.role, department: found.department || null };
@@ -1009,7 +1106,6 @@ authForm.addEventListener("submit", (e) => {
   authError.textContent = "";
   authUser.value = "";
   authPass.value = "";
-  authCode.value = "";
   currentTab = "active";
   saveState();
   render();
@@ -1175,6 +1271,38 @@ document.addEventListener("click", (e) => {
       saveState();
       render();
     }
+    return;
+  }
+  const approveStaff = e.target.closest("[data-approve-staff]");
+  if (approveStaff) {
+    const uname = approveStaff.dataset.approveStaff;
+    const u = state.users.find((x) => x.role === "staff" && x.username === uname);
+    if (u) {
+      const sel = document.querySelector(`[data-req-dept="${uname}"]`);
+      if (sel) u.department = sel.value;
+      u.status = "approved";
+      addLog("Staff approved", uname, `Approved for ${u.department} by Admin.`);
+      saveState();
+      render();
+    }
+    return;
+  }
+  const rejectStaff = e.target.closest("[data-reject-staff]");
+  if (rejectStaff) {
+    const uname = rejectStaff.dataset.rejectStaff;
+    state.users = state.users.filter((x) => !(x.role === "staff" && x.status === "pending" && x.username === uname));
+    addLog("Staff rejected", uname, "Application rejected by Admin.");
+    saveState();
+    render();
+    return;
+  }
+  const rmStaff = e.target.closest("[data-remove-staff]");
+  if (rmStaff) {
+    const target = rmStaff.dataset.removeStaff;
+    state.users = state.users.filter((u) => !(u.role === "staff" && u.username === target));
+    addLog("Staff removed", target, "Removed by Admin.");
+    saveState();
+    render();
     return;
   }
   const delBtn = e.target.closest("[data-delete-notice]");
