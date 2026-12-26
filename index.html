@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusMate — Smart Campus Assistant</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">CM</span>
+        <div>
+          <h1>CampusMate</h1>
+          <p class="subtitle">One input box for complaints &amp; notices</p>
+        </div>
+      </div>
+      <div class="xp-pill" aria-live="polite">
+        <span class="xp-label">Day <strong id="dayCount">0</strong></span>
+        <span class="divider">•</span>
+        <span class="xp-label"><strong id="xpCount">0</strong> XP</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card hero-input">
+      <form id="inputForm" novalidate>
+        <label for="userInput" class="sr-only">Type a complaint or notice</label>
+        <div class="input-row">
+          <input
+            id="userInput"
+            type="text"
+            placeholder="e.g., Fan sparking in room 204 hostel B  OR  Submit physics lab file by 5 January and pay exam fee"
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-primary">Send</button>
+        </div>
+        <p id="inputError" class="error-msg" role="alert"></p>
+      </form>
+      <div class="examples">
+        <span>Try:</span>
+        <button type="button" class="chip" data-example="Fan sparking in room 204 hostel B">Fan sparking in room 204 hostel B</button>
+        <button type="button" class="chip" data-example="Submit physics lab file by 5 January and pay exam fee">Submit physics lab file by 5 January and pay exam fee</button>
+      </div>
+    </section>
+
+    <div class="grid-main">
+      <section class="card">
+        <div class="card-head">
+          <h2>Complaints <span id="complaintCount" class="count">0</span></h2>
+          <button type="button" id="simulateBtn" class="btn btn-secondary">Simulate 2 days</button>
+        </div>
+        <div id="complaintsList" class="list"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Notices &amp; Tasks <span id="noticeCount" class="count">0</span></h2>
+        </div>
+        <div id="noticesList" class="list"></div>
+      </section>
+    </div>
+
+    <div class="grid-main">
+      <section class="card">
+        <div class="card-head">
+          <h2>Agent Log</h2>
+          <button type="button" id="clearLogBtn" class="btn btn-ghost">Clear</button>
+        </div>
+        <div id="agentLog" class="log-list"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>XP, Badges &amp; Leaderboard</h2>
+        </div>
+        <div id="badgesList" class="badges"></div>
+        <h3 class="mini-title">Leaderboard <span class="muted">(others are sample data)</span></h3>
+        <ul id="leaderboardList" class="leaderboard"></ul>
+      </section>
+    </div>
+
+    <section class="coming-section">
+      <h2>Coming Soon</h2>
+      <div class="coming-grid">
+        <article class="card coming-card"><h3>Attendance</h3><p>Track classes &amp; safe-bunk margin.</p><span class="soon-tag">Coming soon</span></article>
+        <article class="card coming-card"><h3>Mess</h3><p>Daily menu, ratings &amp; feedback.</p><span class="soon-tag">Coming soon</span></article>
+        <article class="card coming-card"><h3>SkillSwap</h3><p>Peer tutoring across branches.</p><span class="soon-tag">Coming soon</span></article>
+        <article class="card coming-card"><h3>RoomRadar</h3><p>Find empty classrooms &amp; labs.</p><span class="soon-tag">Coming soon</span></article>
+        <article class="card coming-card"><h3>ExamRescue</h3><p>Past papers &amp; quick revision packs.</p><span class="soon-tag">Coming soon</span></article>
+        <article class="card coming-card"><h3>LabMate</h3><p>Experiment guides &amp; viva prep.</p><span class="soon-tag">Coming soon</span></article>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
