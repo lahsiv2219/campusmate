@@ -8,6 +8,7 @@ const SAMPLE_LEADERBOARD = [
 
 const state = loadState();
 let currentTab = "active";
+let lastXp = state.xp;
 
 const form = document.getElementById("inputForm");
 const inputEl = document.getElementById("userInput");
@@ -213,8 +214,7 @@ function resolveComplaint(id) {
   if (!c || c.status === "resolved") return;
   c.status = "resolved";
   c.completedAt = Date.now();
-  state.xp += 20;
-  addLog("Resolved", c.text, "Marked resolved by user. +20 XP.");
+  addLog("Resolved", c.text, "Marked resolved by staff (no XP).");
   saveState();
   render();
 }
@@ -260,6 +260,15 @@ function formatCompletedTime(ts) {
   return `${date}, ${time}`;
 }
 
+function showXpPopup(delta) {
+  const pop = document.getElementById("xpPopup");
+  if (!pop || delta <= 0) return;
+  pop.textContent = `+${delta} XP`;
+  pop.classList.remove("show");
+  void pop.offsetWidth;
+  pop.classList.add("show");
+}
+
 function render() {
   document.querySelectorAll("[data-tab]").forEach((btn) => {
     const active = btn.dataset.tab === currentTab;
@@ -270,6 +279,10 @@ function render() {
   const isCompleted = currentTab === "completed";
   document.getElementById("dayCount").textContent = state.day;
   document.getElementById("xpCount").textContent = state.xp;
+  const pct = state.xp === 0 ? 0 : (state.xp % 100 === 0 ? 100 : state.xp % 100);
+  document.getElementById("xpFill").style.width = `${pct}%`;
+  if (state.xp > lastXp) showXpPopup(state.xp - lastXp);
+  lastXp = state.xp;
   document.getElementById("activeView").hidden = isCompleted;
   document.getElementById("completedView").hidden = !isCompleted;
 
@@ -323,7 +336,7 @@ function render() {
         </div>
         <div class="item-actions">
           <span class="report-count">Reports: ${c.reports}</span>
-          <button type="button" class="btn btn-resolve" data-resolve="${esc(c.id)}">Resolve</button>
+          <button type="button" class="btn btn-resolve" data-resolve="${esc(c.id)}">Staff: Resolve</button>
         </div>
       </div>`;
   }).join("") : `<p class="empty">No active complaints.</p>`;

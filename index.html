@@ -17,9 +17,13 @@
         </div>
       </div>
       <div class="xp-pill" aria-live="polite">
-        <span class="xp-label">Day <strong id="dayCount">0</strong></span>
-        <span class="divider">•</span>
-        <span class="xp-label"><strong id="xpCount">0</strong> XP</span>
+        <div class="xp-top">
+          <span class="xp-label">Day <strong id="dayCount">0</strong></span>
+          <span class="divider">•</span>
+          <span class="xp-label"><strong id="xpCount">0</strong> XP</span>
+        </div>
+        <div class="xp-bar" aria-hidden="true"><div id="xpFill" class="xp-fill"></div></div>
+        <span id="xpPopup" class="xp-popup" aria-hidden="true"></span>
       </div>
     </div>
   </header>
@@ -55,7 +59,7 @@
     <div class="grid-main">
       <section class="card">
         <div class="card-head">
-          <h2>Complaints <span id="complaintCount" class="count">0</span></h2>
+          <h2><span class="sec-icon" aria-hidden="true">🛠️</span>Complaints <span id="complaintCount" class="count">0</span></h2>
           <button type="button" id="simulateBtn" class="btn btn-secondary">Simulate 2 days</button>
         </div>
         <div id="complaintsList" class="list"></div>
@@ -63,7 +67,7 @@
 
       <section class="card">
         <div class="card-head">
-          <h2>Notices &amp; Tasks <span id="noticeCount" class="count">0</span></h2>
+          <h2><span class="sec-icon" aria-hidden="true">📋</span>Notices &amp; Tasks <span id="noticeCount" class="count">0</span></h2>
         </div>
         <div id="noticesList" class="list"></div>
       </section>
@@ -72,7 +76,7 @@
     <div class="grid-main">
       <section class="card">
         <div class="card-head">
-          <h2>Agent Log</h2>
+          <h2><span class="sec-icon" aria-hidden="true">🤖</span>Agent Log</h2>
           <button type="button" id="clearLogBtn" class="btn btn-ghost">Clear</button>
         </div>
         <div id="agentLog" class="log-list"></div>
@@ -80,7 +84,7 @@
 
       <section class="card">
         <div class="card-head">
-          <h2>XP, Badges &amp; Leaderboard</h2>
+          <h2><span class="sec-icon" aria-hidden="true">🏆</span>XP, Badges &amp; Leaderboard</h2>
         </div>
         <div id="badgesList" class="badges"></div>
         <h3 class="mini-title">Leaderboard <span class="muted">(others are sample data)</span></h3>
@@ -91,12 +95,12 @@
     <section class="coming-section">
       <h2>Coming Soon</h2>
       <div class="coming-grid">
-        <article class="card coming-card"><h3>Attendance</h3><p>Track classes &amp; safe-bunk margin.</p><span class="soon-tag">Coming soon</span></article>
-        <article class="card coming-card"><h3>Mess</h3><p>Daily menu, ratings &amp; feedback.</p><span class="soon-tag">Coming soon</span></article>
-        <article class="card coming-card"><h3>SkillSwap</h3><p>Peer tutoring across branches.</p><span class="soon-tag">Coming soon</span></article>
-        <article class="card coming-card"><h3>RoomRadar</h3><p>Find empty classrooms &amp; labs.</p><span class="soon-tag">Coming soon</span></article>
-        <article class="card coming-card"><h3>ExamRescue</h3><p>Past papers &amp; quick revision packs.</p><span class="soon-tag">Coming soon</span></article>
-        <article class="card coming-card"><h3>LabMate</h3><p>Experiment guides &amp; viva prep.</p><span class="soon-tag">Coming soon</span></article>
+        <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">📅</span>Attendance</h3><p>Track classes &amp; safe-bunk margin.</p><span class="soon-tag">Coming soon</span></article>
+        <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">🍽️</span>Mess</h3><p>Daily menu, ratings &amp; feedback.</p><span class="soon-tag">Coming soon</span></article>
+        <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">🤝</span>SkillSwap</h3><p>Peer tutoring across branches.</p><span class="soon-tag">Coming soon</span></article>
+        <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">📍</span>RoomRadar</h3><p>Find empty classrooms &amp; labs.</p><span class="soon-tag">Coming soon</span></article>
+        <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">📚</span>ExamRescue</h3><p>Past papers &amp; quick revision packs.</p><span class="soon-tag">Coming soon</span></article>
+        <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">🔬</span>LabMate</h3><p>Experiment guides &amp; viva prep.</p><span class="soon-tag">Coming soon</span></article>
       </div>
     </section>
     </div>
