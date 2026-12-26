@@ -52,31 +52,36 @@ function readKey() {
 async function callGemini(model, prompt, files, timeoutMs) {
   const key = readKey();
   if (!key) throw new Error("No key found. Check the .env file.");
+  const start = Date.now();
   const parts = [{ text: prompt }, ...files.map((f) => ({ inlineData: { mimeType: f.mime, data: f.data } }))];
   let res;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json" } }),
-      signal: AbortSignal.timeout(timeoutMs)
-    });
-    if (res.status !== 503) break; // 503 = busy, so try once more
-    await new Promise((r) => setTimeout(r, 3000));
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json" } }),
+        signal: AbortSignal.timeout(timeoutMs)
+      });
+      if (res.status !== 503) break; // 503 = busy, so try once more
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+  } catch (err) {
+    const secs = ((Date.now() - start) / 1000).toFixed(1);
+    console.log(`AI call | model=${model} | time=${secs}s | status=${err.name === "TimeoutError" ? "TIMEOUT" : "ERROR"}`);
+    throw err;
   }
+  const secs = ((Date.now() - start) / 1000).toFixed(1);
+  console.log(`AI call | model=${model} | time=${secs}s | status=${res.status}`);
   if (!res.ok) throw new Error(res.status === 429 ? "Free AI limit reached. Wait a minute and try again." : `Google returned error ${res.status}`);
   const body = await res.json();
   return JSON.parse(body.candidates[0].content.parts.map((p) => p.text || "").join(""));
 }
 
-async function askAi(prompt, files, usePaperModel = false) {
-  if (!usePaperModel) return callGemini(MODEL, prompt, files, 90000);
-  try {
-    return await callGemini(PAPER_MODEL, prompt, files, 180000);
-  } catch (err) {
-    console.log(`${PAPER_MODEL} failed (${err.message}); falling back to ${MODEL}`);
-    return await callGemini(MODEL, prompt, files, 90000);
-  }
+async function askAi(prompt, files, useVerifyModel = false) {
+  return useVerifyModel
+    ? callGemini(PAPER_MODEL, prompt, files, 90000)
+    : callGemini(MODEL, prompt, files, 60000);
 }
 
 function send(res, status, type, body) {
