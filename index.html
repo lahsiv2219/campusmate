@@ -17,6 +17,7 @@
         </div>
       </div>
       <div class="header-right">
+        <button type="button" id="themeToggleBtn" class="btn btn-logout" aria-label="Toggle dark mode">🌙 Dark</button>
         <div id="xpPill" class="xp-pill" aria-live="polite" hidden>
           <div class="xp-top">
             <span class="xp-label">Day <strong id="dayCount">0</strong></span>
@@ -61,6 +62,7 @@
     <div id="studentView" hidden>
     <div class="tabs" role="tablist" aria-label="View filter">
       <button type="button" class="tab active" role="tab" aria-selected="true" data-tab="active">Active</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-tab="mess">Mess</button>
       <button type="button" class="tab" role="tab" aria-selected="false" data-tab="records">My Records</button>
       <button type="button" class="tab" role="tab" aria-selected="false" data-tab="completed">Completed</button>
     </div>
@@ -129,7 +131,19 @@
       </section>
     </div>
 
-    <section id="messCard" class="card mess-card">
+    <section class="coming-section">
+      <h2>Coming Soon</h2>
+      <div class="coming-grid">
+        <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">📅</span>Attendance</h3><p>Track classes &amp; safe-bunk margin.</p><span class="soon-tag">Coming soon</span></article>
+        <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">🤝</span>SkillSwap</h3><p>Peer tutoring across branches.</p><span class="soon-tag">Coming soon</span></article>
+        <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">📍</span>RoomRadar</h3><p>Find empty classrooms &amp; labs.</p><span class="soon-tag">Coming soon</span></article>
+        <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">📚</span>ExamRescue</h3><p>Past papers &amp; quick revision packs.</p><span class="soon-tag">Coming soon</span></article>
+        <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">🔬</span>LabMate</h3><p>Experiment guides &amp; viva prep.</p><span class="soon-tag">Coming soon</span></article>
+      </div>
+    </section>
+    </div>
+
+    <section id="messView" class="card mess-card" hidden>
       <div class="card-head">
         <h2><span class="sec-icon" aria-hidden="true">🍽️</span>Mess — Not eating in mess</h2>
         <input id="messDate" type="date" class="inline-select" aria-label="Mess date" />
@@ -150,18 +164,6 @@
       <div id="studentMenuRatings" class="list" style="margin-top:14px;"></div>
     </section>
 
-    <section class="coming-section">
-      <h2>Coming Soon</h2>
-      <div class="coming-grid">
-        <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">📅</span>Attendance</h3><p>Track classes &amp; safe-bunk margin.</p><span class="soon-tag">Coming soon</span></article>
-        <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">🤝</span>SkillSwap</h3><p>Peer tutoring across branches.</p><span class="soon-tag">Coming soon</span></article>
-        <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">📍</span>RoomRadar</h3><p>Find empty classrooms &amp; labs.</p><span class="soon-tag">Coming soon</span></article>
-        <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">📚</span>ExamRescue</h3><p>Past papers &amp; quick revision packs.</p><span class="soon-tag">Coming soon</span></article>
-        <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">🔬</span>LabMate</h3><p>Experiment guides &amp; viva prep.</p><span class="soon-tag">Coming soon</span></article>
-      </div>
-    </section>
-    </div>
-
     <section id="recordsView" class="card" hidden>
       <h2 class="completed-title">My Records</h2>
       <div id="recordsList" class="list"></div>
@@ -174,6 +176,11 @@
     </div>
 
     <div id="staffView" hidden>
+      <div class="tabs" role="tablist" aria-label="Staff view">
+        <button type="button" class="tab active" data-staff-tab="main">Complaints &amp; Notices</button>
+        <button type="button" class="tab" data-staff-tab="mess">Mess</button>
+      </div>
+      <div id="staffMainView">
       <section class="card hero-input">
         <h2 class="role-title"><span class="sec-icon" aria-hidden="true">📋</span>Post Notice</h2>
         <form id="staffNoticeForm" novalidate>
@@ -190,7 +197,8 @@
         </div>
         <div id="staffComplaintsList" class="list"></div>
       </section>
-      <section class="card" style="margin-top:18px;">
+      </div>
+      <section id="staffMessView" class="card" hidden>
         <div class="card-head">
           <h2><span class="sec-icon" aria-hidden="true">🍽️</span>Mess Headcount (Tomorrow)</h2>
           <span id="staffMessDate" class="tag tag-deadline"></span>
@@ -202,6 +210,11 @@
     </div>
 
     <div id="adminView" hidden>
+      <div class="tabs" role="tablist" aria-label="Admin view">
+        <button type="button" class="tab active" data-admin-tab="main">Dashboard</button>
+        <button type="button" class="tab" data-admin-tab="mess">Mess</button>
+      </div>
+      <div id="adminMainView">
       <div class="stats-grid">
         <div class="card stat-card"><span class="stat-label">Open</span><strong id="statOpen" class="stat-num">0</strong></div>
         <div class="card stat-card"><span class="stat-label">Escalated</span><strong id="statEscalated" class="stat-num stat-warn">0</strong></div>
@@ -229,7 +242,8 @@
           <div id="adminNoticesList" class="list"></div>
         </section>
       </div>
-      <section class="card" style="margin-top:18px;">
+      </div>
+      <section id="adminMessView" class="card" hidden>
         <div class="card-head">
           <h2><span class="sec-icon" aria-hidden="true">🍽️</span>Mess Headcount (Tomorrow)</h2>
           <span id="adminMessDate" class="tag tag-deadline"></span>

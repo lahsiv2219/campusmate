@@ -23,6 +23,21 @@ const MEAL_LIST = [
 
 const state = loadState();
 let currentTab = "active";
+let staffTab = "main";
+let adminTab = "main";
+const themeToggleBtn = document.getElementById("themeToggleBtn");
+function applyTheme(dark) {
+  document.body.classList.toggle("dark", dark);
+  if (themeToggleBtn) themeToggleBtn.textContent = dark ? "☀️ Light" : "🌙 Dark";
+}
+applyTheme(localStorage.getItem("campusmate_theme") === "dark");
+if (themeToggleBtn) {
+  themeToggleBtn.addEventListener("click", () => {
+    const nextDark = !document.body.classList.contains("dark");
+    localStorage.setItem("campusmate_theme", nextDark ? "dark" : "light");
+    applyTheme(nextDark);
+  });
+}
 let authMode = "login";
 let lastXp = state.currentUser ? getProgress(state.currentUser.username).xp : 0;
 let pendingBeforePhoto = null;
@@ -637,8 +652,22 @@ function render() {
   adminView.hidden = user.role !== "admin";
   xpPill.hidden = user.role !== "student";
 
-  if (user.role === "staff") { renderStaff(); renderMessHeadcount("staffMessHeadcount", "staffMessDate"); renderMenuAndRatingsStaffAdmin("staffMenuEditor", "staffRatingsView"); return; }
-  if (user.role === "admin") { renderAdmin(); renderMessHeadcount("adminMessHeadcount", "adminMessDate"); renderMenuAndRatingsStaffAdmin("adminMenuEditor", "adminRatingsView"); return; }
+  if (user.role === "staff") {
+    document.querySelectorAll("[data-staff-tab]").forEach((b) => b.classList.toggle("active", b.dataset.staffTab === staffTab));
+    document.getElementById("staffMainView").hidden = staffTab !== "main";
+    document.getElementById("staffMessView").hidden = staffTab !== "mess";
+    if (staffTab === "mess") { renderMessHeadcount("staffMessHeadcount", "staffMessDate"); renderMenuAndRatingsStaffAdmin("staffMenuEditor", "staffRatingsView"); }
+    else renderStaff();
+    return;
+  }
+  if (user.role === "admin") {
+    document.querySelectorAll("[data-admin-tab]").forEach((b) => b.classList.toggle("active", b.dataset.adminTab === adminTab));
+    document.getElementById("adminMainView").hidden = adminTab !== "main";
+    document.getElementById("adminMessView").hidden = adminTab !== "mess";
+    if (adminTab === "mess") { renderMessHeadcount("adminMessHeadcount", "adminMessDate"); renderMenuAndRatingsStaffAdmin("adminMenuEditor", "adminRatingsView"); }
+    else renderAdmin();
+    return;
+  }
 
   const me = user.username;
   const prog = getProgress(me);
@@ -652,15 +681,29 @@ function render() {
 
   const isCompleted = currentTab === "completed";
   const isRecords = currentTab === "records";
+  const isMess = currentTab === "mess";
   document.getElementById("dayCount").textContent = state.day;
   document.getElementById("xpCount").textContent = prog.xp;
   const pct = prog.xp === 0 ? 0 : (prog.xp % 100 === 0 ? 100 : prog.xp % 100);
   document.getElementById("xpFill").style.width = `${pct}%`;
   if (prog.xp > lastXp) showXpPopup(prog.xp - lastXp);
   lastXp = prog.xp;
-  document.getElementById("activeView").hidden = isCompleted || isRecords;
+  document.getElementById("activeView").hidden = isCompleted || isRecords || isMess;
+  document.getElementById("messView").hidden = !isMess;
   document.getElementById("recordsView").hidden = !isRecords;
   document.getElementById("completedView").hidden = !isCompleted;
+
+  if (isMess) {
+    if (messDateInput) {
+      const d = messDateInput.value || getTomorrowKey();
+      const savedMeals = prog.mess[d] || {};
+      document.querySelectorAll("[data-meal]").forEach((cb) => { cb.checked = !!savedMeals[cb.dataset.meal]; });
+      const earned = prog.messXpAwarded[d] || 0;
+      if (messStatus) messStatus.textContent = `XP earned for ${d}: ${earned} (max 2 highest-value meals).`;
+      renderStudentMenuAndRatings(prog, d);
+    }
+    return;
+  }
 
   if (isRecords) {
     document.getElementById("recordsList").innerHTML = myComplaints.length ? myComplaints.map((c) => {
@@ -928,6 +971,10 @@ document.addEventListener("click", (e) => {
     photoModal.hidden = false;
     return;
   }
+  const sTab = e.target.closest("[data-staff-tab]");
+  if (sTab) { staffTab = sTab.dataset.staffTab; render(); return; }
+  const aTab = e.target.closest("[data-admin-tab]");
+  if (aTab) { adminTab = aTab.dataset.adminTab; render(); return; }
   const tab = e.target.closest("[data-tab]");
   if (tab) {
     currentTab = tab.dataset.tab;

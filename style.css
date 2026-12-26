@@ -35,6 +35,27 @@ body {
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 .sec-icon { margin-right: 6px; font-size: 1.05em; }
 
+body.dark {
+  --bg: #071324;
+  --surface: #0f213d;
+  --surface-alt: #162c4f;
+  --text: #eef2f7;
+  --muted: #b0bfd4;
+  --border: #243c63;
+  background: radial-gradient(circle at top right, #12294d 0%, var(--bg) 55%, var(--bg) 100%);
+}
+body.dark .item, body.dark .mess-opt, body.dark .completed-row, body.dark .auth-form input, body.dark .auth-form select, body.dark .inline-select, body.dark .input-row input {
+  background: var(--surface-alt);
+  color: var(--text);
+  border-color: var(--border);
+}
+body.dark .item-title, body.dark .card-head h2, body.dark .mini-title, body.dark .completed-title, body.dark .role-title, body.dark .stat-num, body.dark .coming-section h2, body.dark .coming-card h3, body.dark .task-list label, body.dark .mess-opt, body.dark .completed-row, body.dark .leaderboard li {
+  color: var(--text);
+}
+body.dark .btn-resolve { background: var(--surface-alt); color: var(--text); border-color: var(--border); }
+body.dark .tab:hover { color: #fff; }
+body.dark .tabs { background: #0f213d; }
+
 /* Header */
 .topbar {
   background: linear-gradient(135deg, var(--navy) 0%, #13315c 52%, var(--blue) 100%);
