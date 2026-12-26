@@ -7,7 +7,7 @@ const path = require("path");
 const PORT = 3000;
 const MODEL = "gemini-3.5-flash-lite";
 const PAPER_MODEL = "gemini-3.8-flash";
-const FILES = { "index.html": "text/html", "style.css": "text/css", "exam.css": "text/css", "attendance.css": "text/css", "app.js": "text/javascript", "features.js": "text/javascript", "ai.js": "text/javascript", "syllabus.js": "text/javascript", "exam.js": "text/javascript", "attendance.js": "text/javascript" };
+const FILES = { "index.html": "text/html", "style.css": "text/css", "exam.css": "text/css", "attendance.css": "text/css", "labmate.css": "text/css", "app.js": "text/javascript", "features.js": "text/javascript", "ai.js": "text/javascript", "syllabus.js": "text/javascript", "exam.js": "text/javascript", "attendance.js": "text/javascript", "labmate.js": "text/javascript" };
 const PYQ_DIR = path.join(__dirname, "pyqs");
 const PYQ_MIMES = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png" };
 
