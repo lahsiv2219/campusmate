@@ -1,0 +1,274 @@
+/* CampusMate — Final Demo Polish Layer (consistent design across all tabs & roles) */
+:root {
+  --cm-accent: #0d9488;
+  --cm-accent-dark: #0f766e;
+  --cm-focus: rgba(30, 79, 163, 0.22);
+  --cm-card-pad: 20px;
+  --cm-gap: 16px;
+  --cm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Smooth page base & subtle scrollbar */
+html { scroll-behavior: smooth; }
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+::selection { background: rgba(13, 148, 136, 0.25); color: var(--text); }
+
+/* Unified Navigation Tabs (all roles) */
+.tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 5px;
+  padding: 5px;
+  margin-bottom: 18px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 14px rgba(11, 31, 58, 0.06);
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  flex: 1 0 auto;
+  white-space: nowrap;
+  padding: 8px 13px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  border-radius: 999px;
+  transition: background-color 0.2s var(--cm-ease), color 0.2s var(--cm-ease), box-shadow 0.2s var(--cm-ease), transform 0.15s var(--cm-ease);
+}
+.tab:focus-visible { outline: 3px solid var(--cm-focus); outline-offset: 1px; }
+
+/* Consistent Cards & Containers */
+.card,
+.ex-panel,
+.ex-paper,
+.ex-quiz-card,
+.at-card,
+.lm-panel,
+.ss-card,
+.rr-card {
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 20px rgba(11, 31, 58, 0.06);
+  transition: box-shadow 0.22s var(--cm-ease), border-color 0.22s var(--cm-ease);
+}
+.x-view {
+  padding: var(--cm-card-pad);
+  animation: cmFadeUp 0.24s var(--cm-ease);
+}
+#activeView:not([hidden]),
+#messView:not([hidden]),
+#rewardsView:not([hidden]),
+#recordsView:not([hidden]),
+#completedView:not([hidden]),
+#staffMainView:not([hidden]),
+#staffMessView:not([hidden]),
+#adminMainView:not([hidden]),
+#adminMessView:not([hidden]) {
+  animation: cmFadeUp 0.24s var(--cm-ease);
+}
+
+/* Unified Hero Banners */
+.ex-hero, .at-hero, .lm-hero, .ss-hero, .rr-hero {
+  border-radius: 18px;
+  padding: 22px 24px;
+  box-shadow: 0 12px 28px rgba(11, 31, 58, 0.18);
+}
+
+/* Consistent Inputs, Selects & Textareas */
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="number"],
+input[type="date"],
+select,
+textarea {
+  font-family: inherit;
+  border-radius: 11px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  transition: border-color 0.18s var(--cm-ease), box-shadow 0.18s var(--cm-ease), background-color 0.18s var(--cm-ease);
+}
+input[type="text"]:hover,
+input[type="password"]:hover,
+input[type="email"]:hover,
+input[type="number"]:hover,
+input[type="date"]:hover,
+select:hover,
+textarea:hover {
+  border-color: #94a3b8;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: #1e4fa3;
+  box-shadow: 0 0 0 3px var(--cm-focus);
+}
+textarea { resize: vertical; line-height: 1.5; padding: 10px 12px; }
+select { cursor: pointer; }
+
+/* Unified File Upload Areas */
+.photo-attach,
+.ex-upload {
+  border-radius: 11px;
+  border: 1.5px dashed #94a3b8;
+  background: var(--surface);
+  color: var(--text);
+  padding: 8px 14px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: border-color 0.18s var(--cm-ease), background-color 0.18s var(--cm-ease), transform 0.14s var(--cm-ease);
+}
+.photo-attach:hover,
+.ex-upload:hover {
+  border-color: var(--cm-accent);
+  transform: translateY(-1px);
+}
+.rr-upload-box:focus-within,
+.photo-attach:focus-within,
+.ex-upload:focus-within {
+  box-shadow: 0 0 0 3px var(--cm-focus);
+  border-color: #1e4fa3;
+}
+
+/* Unified Buttons & Focus States */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  transition: transform 0.14s var(--cm-ease), box-shadow 0.18s var(--cm-ease), background-color 0.18s var(--cm-ease), opacity 0.18s ease;
+}
+.btn:focus-visible,
+.chip:focus-visible,
+.at-batch-btn:focus-visible,
+.at-mbtn:focus-visible,
+.ex-sub-card:focus-visible,
+.ex-mode-card:focus-visible,
+.lm-sub-card:focus-visible,
+.lm-exp-card:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--cm-focus);
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+/* Consistent Empty & Loading States */
+.empty {
+  text-align: center;
+  padding: 20px 14px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--border);
+  background: var(--surface-alt);
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.btn[disabled] { position: relative; }
+
+/* Consistent Spacing in Items & Lists */
+.list, .ex-shell, .at-shell, .lm-shell, .ss-shell, .rr-shell { gap: var(--cm-gap); }
+.item { border-radius: 12px; padding: 14px 16px; }
+.completed-row { border-radius: 12px; }
+.card-head { margin-bottom: 14px; padding-bottom: 10px; }
+.log-list { scrollbar-width: thin; }
+
+/* Consistent Tables */
+table th { font-weight: 800; letter-spacing: 0.03em; }
+table tr { transition: background-color 0.14s ease; }
+
+/* Subtle Tags */
+.tag { letter-spacing: 0.01em; }
+.tag-authority, .tag-escalated { letter-spacing: 0.02em; }
+
+/* Dark Mode Consistency Pass */
+body.dark .tabs {
+  background: #0f213d;
+  border-color: #28426b;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+body.dark .card,
+body.dark .ex-panel,
+body.dark .ex-paper,
+body.dark .ex-quiz-card,
+body.dark .at-card,
+body.dark .lm-panel,
+body.dark .ss-card,
+body.dark .rr-card {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26);
+}
+body.dark input[type="text"],
+body.dark input[type="password"],
+body.dark input[type="email"],
+body.dark input[type="number"],
+body.dark input[type="date"],
+body.dark select,
+body.dark textarea {
+  background: #162c4f;
+  color: #f1f5f9;
+  border-color: #2e4b7a;
+}
+body.dark input:focus-visible,
+body.dark select:focus-visible,
+body.dark textarea:focus-visible {
+  border-color: #14b8a6;
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.28);
+}
+body.dark .photo-attach,
+body.dark .ex-upload,
+body.dark .rr-upload-box {
+  background: #162c4f;
+  border-color: #3b5e8f;
+  color: #e2e8f0;
+}
+body.dark .photo-attach:hover,
+body.dark .ex-upload:hover,
+body.dark .rr-upload-box:hover {
+  border-color: #14b8a6;
+  background: #1c365f;
+}
+body.dark .empty {
+  background: #122645;
+  border-color: #2e4b7a;
+  color: #9fb2cc;
+}
+
+/* Gentle Entrance Animation */
+@keyframes cmFadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Mobile Refinements */
+@media (max-width: 680px) {
+  .container { padding: 0 12px; }
+  .card, .x-view, .ex-panel, .at-card, .lm-panel, .ss-card, .rr-card { padding: 14px; border-radius: 14px; }
+  .ex-hero, .at-hero, .lm-hero, .ss-hero, .rr-hero { padding: 18px; border-radius: 16px; }
+  .tabs { border-radius: 16px; padding: 4px; gap: 4px; }
+  .tab { padding: 7px 11px; font-size: 0.8rem; }
+  .btn { padding: 10px 14px; }
+}
+
+/* Respect Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
