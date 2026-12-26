@@ -39,22 +39,61 @@ body.dark {
   --bg: #071324;
   --surface: #0f213d;
   --surface-alt: #162c4f;
-  --text: #eef2f7;
+  --text: #f1f5f9;
   --muted: #b0bfd4;
-  --border: #243c63;
+  --border: #28426b;
   background: radial-gradient(circle at top right, #12294d 0%, var(--bg) 55%, var(--bg) 100%);
 }
-body.dark .item, body.dark .mess-opt, body.dark .completed-row, body.dark .auth-form input, body.dark .auth-form select, body.dark .inline-select, body.dark .input-row input {
+body.dark .item, body.dark .mess-opt, body.dark .completed-row, body.dark .auth-form input, body.dark .auth-form select, body.dark .inline-select, body.dark .input-row input, body.dark .log-entry {
   background: var(--surface-alt);
   color: var(--text);
   border-color: var(--border);
 }
-body.dark .item-title, body.dark .card-head h2, body.dark .mini-title, body.dark .completed-title, body.dark .role-title, body.dark .stat-num, body.dark .coming-section h2, body.dark .coming-card h3, body.dark .task-list label, body.dark .mess-opt, body.dark .completed-row, body.dark .leaderboard li {
+body.dark input::placeholder { color: #94a3b8; }
+body.dark .item-title, body.dark .card-head h2, body.dark .mini-title, body.dark .completed-title, body.dark .role-title, body.dark .stat-num, body.dark .coming-section h2, body.dark .coming-card h3, body.dark .task-list label, body.dark .mess-opt, body.dark .completed-row, body.dark .leaderboard li, body.dark .log-entry {
   color: var(--text);
 }
-body.dark .btn-resolve { background: var(--surface-alt); color: var(--text); border-color: var(--border); }
+body.dark .btn, body.dark .chip, body.dark .photo-attach {
+  color: #f8fafc;
+}
+body.dark .btn-primary, body.dark .btn-secondary, body.dark .btn-working {
+  background: #0d9488;
+  border-color: #14b8a6;
+  color: #f8fafc;
+}
+body.dark .btn-primary:hover, body.dark .btn-secondary:hover, body.dark .btn-working:hover, body.dark .btn-working.active {
+  background: #0f766e;
+  color: #fff;
+}
+body.dark .btn-resolve { background: #15803d; border-color: #22c55e; color: #f0fdf4; }
+body.dark .btn-resolve:hover { background: #166534; color: #fff; }
+body.dark .btn-authority, body.dark .btn-delete { background: #991b1b; border-color: #ef4444; color: #fef2f2; }
+body.dark .btn-authority:hover, body.dark .btn-authority.active, body.dark .btn-delete:hover { background: #dc2626; color: #fff; }
+body.dark .btn-logout { background: #1e3a5f; border: 1px solid #3b5e8f; color: #f1f5f9; }
+body.dark .btn-logout:hover { background: #0d9488; border-color: #14b8a6; color: #fff; }
+body.dark .btn-ghost { color: #cbd5e1; }
+body.dark .btn-ghost:hover { background: #1e3a5f; color: #fff; }
+body.dark .chip, body.dark .photo-attach { background: #162c4f; border-color: #345485; color: #e2e8f0; }
+body.dark .chip:hover, body.dark .photo-attach:hover { background: #0d9488; border-color: #14b8a6; color: #fff; }
+body.dark .xp-pill { background: rgba(217, 119, 6, 0.22); border-color: rgba(245, 158, 11, 0.55); color: #fef3c7; }
+body.dark .xp-fill { background: linear-gradient(90deg, #f59e0b, #fde68a); }
+body.dark .xp-popup { background: #f59e0b; color: #0b1f3a; }
+body.dark .badge { background: #162c4f; border-color: #345485; color: #cbd5e1; }
+body.dark .badge.earned { background: #d97706; border-color: #fbbf24; color: #fff; }
+body.dark .tag { background: #1e3a5f; color: #e2e8f0; }
+body.dark .tag-deadline { background: #1d4ed8; color: #eff6ff; }
+body.dark .tag-medium { background: #b45309; color: #fef3c7; }
+body.dark .tag-high, body.dark .tag-escalated, body.dark .tag-authority { background: #dc2626; color: #ffffff; }
+body.dark .tag-low { background: #15803d; color: #f0fdf4; }
+body.dark .completed-tick, body.dark .stat-ok { color: #4ade80; }
+body.dark .stat-warn { color: #f87171; }
+body.dark .soon-tag { background: #0d9488; color: #fff; }
+body.dark .leaderboard li.me { background: linear-gradient(135deg, #b45309, #d97706); color: #fff; }
+body.dark .log-entry strong { color: #5eead4; }
+body.dark .tab { color: #cbd5e1; }
 body.dark .tab:hover { color: #fff; }
-body.dark .tabs { background: #0f213d; }
+body.dark .tab.active { background: #0d9488; color: #fff; }
+body.dark .tabs { background: #0f213d; border: 1px solid var(--border); }
 
 /* Header */
 .topbar {
