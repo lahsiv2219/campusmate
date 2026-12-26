@@ -563,6 +563,23 @@ body {
 .modal-close { background: #fff; color: var(--navy); padding: 8px 16px; }
 
 /* Coming Soon */
+.mess-card { margin-bottom: 18px; }
+.mess-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mess-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f9fafb;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--navy);
+  cursor: pointer;
+}
+.mess-opt input { width: 17px; height: 17px; accent-color: var(--blue); }
+
 .coming-section { margin: 26px 0 42px; }
 .coming-section h2 { font-size: 1.15rem; margin: 0 0 14px; color: var(--navy); }
 .coming-grid {

@@ -13,6 +13,7 @@ const ROLE_CODES = {
 const DEPTS = ["Electrical", "Plumbing", "IT", "Cleaning", "Mess", "General"];
 const PRIORITIES = ["High", "Medium", "Low"];
 const PRIORITY_XP = { High: 30, Medium: 20, Low: 10 };
+const MEAL_XP = { lunch: 10, dinner: 10, breakfast: 5, snacks: 5 };
 
 const state = loadState();
 let currentTab = "active";
@@ -46,10 +47,51 @@ const adminNoticeForm = document.getElementById("adminNoticeForm");
 const adminNoticeInput = document.getElementById("adminNoticeInput");
 const adminNoticeError = document.getElementById("adminNoticeError");
 const adminSimulateBtn = document.getElementById("adminSimulateBtn");
+const messDateInput = document.getElementById("messDate");
+const saveMessBtn = document.getElementById("saveMessBtn");
+const messStatus = document.getElementById("messStatus");
+function getTomorrowKey() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+if (messDateInput && !messDateInput.value) {
+  messDateInput.value = getTomorrowKey();
+}
+
+function renderMessHeadcount(targetId, dateBadgeId) {
+  const el = document.getElementById(targetId);
+  const badge = document.getElementById(dateBadgeId);
+  if (!el) return;
+  const dateKey = getTomorrowKey();
+  if (badge) badge.textContent = dateKey;
+  const students = (state.users || []).filter((u) => u.role === "student");
+  const total = students.length;
+  const meals = [
+    { key: "breakfast", label: "Breakfast" },
+    { key: "lunch", label: "Lunch" },
+    { key: "snacks", label: "Evening Snacks" },
+    { key: "dinner", label: "Dinner" }
+  ];
+  el.innerHTML = meals.map((m) => {
+    const skips = students.filter((s) => {
+      const p = state.userProgress && state.userProgress[s.username];
+      return p && p.mess && p.mess[dateKey] && p.mess[dateKey][m.key];
+    }).length;
+    const expected = Math.max(0, total - skips);
+    return `<div class="mess-opt" style="justify-content:space-between;cursor:default;">
+      <span>${esc(m.label)}</span>
+      <span class="report-count">${expected} / ${total} <small class="muted">(${skips} skip)</small></span>
+    </div>`;
+  }).join("");
+}
 
 function getProgress(username) {
   if (!state.userProgress) state.userProgress = {};
-  if (!state.userProgress[username]) state.userProgress[username] = { xp: 0, ticks: {} };
+  if (!state.userProgress[username]) state.userProgress[username] = { xp: 0, ticks: {}, mess: {}, messXpAwarded: {} };
+  if (!state.userProgress[username].mess) state.userProgress[username].mess = {};
+  if (!state.userProgress[username].messXpAwarded) state.userProgress[username].messXpAwarded = {};
   return state.userProgress[username];
 }
 
@@ -535,8 +577,8 @@ function render() {
   adminView.hidden = user.role !== "admin";
   xpPill.hidden = user.role !== "student";
 
-  if (user.role === "staff") { renderStaff(); return; }
-  if (user.role === "admin") { renderAdmin(); return; }
+  if (user.role === "staff") { renderStaff(); renderMessHeadcount("staffMessHeadcount", "staffMessDate"); return; }
+  if (user.role === "admin") { renderAdmin(); renderMessHeadcount("adminMessHeadcount", "adminMessDate"); return; }
 
   const me = user.username;
   const prog = getProgress(me);
@@ -695,10 +737,45 @@ function render() {
       <span>#${i + 1} ${esc(u.name)}</span>
       <span>${u.xp} XP</span>
     </li>`).join("");
+
+  if (messDateInput) {
+    const d = messDateInput.value || new Date().toISOString().slice(0, 10);
+    const savedMeals = prog.mess[d] || {};
+    document.querySelectorAll("[data-meal]").forEach((cb) => {
+      cb.checked = !!savedMeals[cb.dataset.meal];
+    });
+    const earned = prog.messXpAwarded[d] || 0;
+    if (messStatus) {
+      messStatus.textContent = `XP earned for ${d}: ${earned} (max 2 highest-value meals).`;
+    }
+  }
 }
 
 form.addEventListener("submit", handleSubmit);
 adminSimulateBtn.addEventListener("click", simulateTwoDays);
+messDateInput.addEventListener("change", render);
+saveMessBtn.addEventListener("click", () => {
+  const me = state.currentUser && state.currentUser.username;
+  if (!me || state.currentUser.role !== "student") return;
+  const dateKey = messDateInput.value || new Date().toISOString().slice(0, 10);
+  const prog = getProgress(me);
+  const entry = {};
+  const vals = [];
+  document.querySelectorAll("[data-meal]").forEach((cb) => {
+    const meal = cb.dataset.meal;
+    entry[meal] = cb.checked;
+    if (cb.checked) vals.push(MEAL_XP[meal] || 0);
+  });
+  prog.mess[dateKey] = entry;
+  const topTwoXp = vals.sort((a, b) => b - a).slice(0, 2).reduce((s, v) => s + v, 0);
+  const prevXp = prog.messXpAwarded[dateKey] || 0;
+  const delta = topTwoXp - prevXp;
+  prog.messXpAwarded[dateKey] = topTwoXp;
+  prog.xp = Math.max(0, prog.xp + delta);
+  addLog("Mess update", `Saved for ${dateKey}`, `Not eating in mess (${topTwoXp} XP for top 2 meals; change: ${delta >= 0 ? "+" : ""}${delta} XP).`);
+  saveState();
+  render();
+});
 staffNoticeForm.addEventListener("submit", (e) => { e.preventDefault(); postNotice(staffNoticeInput, staffNoticeError); });
 adminNoticeForm.addEventListener("submit", (e) => { e.preventDefault(); postNotice(adminNoticeInput, adminNoticeError); });
 clearLogBtn.addEventListener("click", () => {

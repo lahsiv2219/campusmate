@@ -129,11 +129,27 @@
       </section>
     </div>
 
+    <section id="messCard" class="card mess-card">
+      <div class="card-head">
+        <h2><span class="sec-icon" aria-hidden="true">🍽️</span>Mess — Not eating in mess</h2>
+        <input id="messDate" type="date" class="inline-select" aria-label="Mess date" />
+      </div>
+      <div class="mess-grid">
+        <label class="mess-opt"><input type="checkbox" data-meal="breakfast" /> <span>Breakfast <small class="muted">(+5 XP)</small></span></label>
+        <label class="mess-opt"><input type="checkbox" data-meal="lunch" /> <span>Lunch <small class="muted">(+10 XP)</small></span></label>
+        <label class="mess-opt"><input type="checkbox" data-meal="snacks" /> <span>Evening Snacks <small class="muted">(+5 XP)</small></span></label>
+        <label class="mess-opt"><input type="checkbox" data-meal="dinner" /> <span>Dinner <small class="muted">(+10 XP)</small></span></label>
+      </div>
+      <div class="item-actions" style="margin-top:12px;">
+        <span id="messStatus" class="report-count">XP for at most 2 highest-value meals per date.</span>
+        <button type="button" id="saveMessBtn" class="btn btn-secondary">Save</button>
+      </div>
+    </section>
+
     <section class="coming-section">
       <h2>Coming Soon</h2>
       <div class="coming-grid">
         <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">📅</span>Attendance</h3><p>Track classes &amp; safe-bunk margin.</p><span class="soon-tag">Coming soon</span></article>
-        <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">🍽️</span>Mess</h3><p>Daily menu, ratings &amp; feedback.</p><span class="soon-tag">Coming soon</span></article>
         <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">🤝</span>SkillSwap</h3><p>Peer tutoring across branches.</p><span class="soon-tag">Coming soon</span></article>
         <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">📍</span>RoomRadar</h3><p>Find empty classrooms &amp; labs.</p><span class="soon-tag">Coming soon</span></article>
         <article class="card coming-card"><h3><span class="sec-icon" aria-hidden="true">📚</span>ExamRescue</h3><p>Past papers &amp; quick revision packs.</p><span class="soon-tag">Coming soon</span></article>
@@ -170,6 +186,13 @@
         </div>
         <div id="staffComplaintsList" class="list"></div>
       </section>
+      <section class="card" style="margin-top:18px;">
+        <div class="card-head">
+          <h2><span class="sec-icon" aria-hidden="true">🍽️</span>Mess Headcount (Tomorrow)</h2>
+          <span id="staffMessDate" class="tag tag-deadline"></span>
+        </div>
+        <div id="staffMessHeadcount" class="mess-grid"></div>
+      </section>
     </div>
 
     <div id="adminView" hidden>
@@ -200,6 +223,13 @@
           <div id="adminNoticesList" class="list"></div>
         </section>
       </div>
+      <section class="card" style="margin-top:18px;">
+        <div class="card-head">
+          <h2><span class="sec-icon" aria-hidden="true">🍽️</span>Mess Headcount (Tomorrow)</h2>
+          <span id="adminMessDate" class="tag tag-deadline"></span>
+        </div>
+        <div id="adminMessHeadcount" class="mess-grid"></div>
+      </section>
     </div>
   </main>
 
