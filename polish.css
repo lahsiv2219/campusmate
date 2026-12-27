@@ -16,20 +16,20 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 /* Unified Navigation Tabs (all roles) */
 .tabs {
   display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  overflow: visible;
   gap: 5px;
   padding: 5px;
   margin-bottom: 18px;
-  border-radius: 999px;
+  border-radius: 26px;
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: 0 4px 14px rgba(11, 31, 58, 0.06);
 }
 .tabs::-webkit-scrollbar { display: none; }
 .tab {
-  flex: 1 0 auto;
+  flex: 0 1 auto;
   white-space: nowrap;
   padding: 8px 13px;
   font-size: 0.84rem;

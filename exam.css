@@ -1,6 +1,6 @@
 /* ExamRescue — Modern Campus Product UI (light & dark mode, zero libraries) */
-.tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; border-radius: 999px; }
-.tab { flex: 1 0 auto; white-space: nowrap; padding: 8px 11px; font-size: 0.82rem; }
+.tabs { display: flex; flex-wrap: wrap; justify-content: center; overflow: visible; max-width: 100%; border-radius: 26px; }
+.tab { flex: 0 1 auto; white-space: nowrap; padding: 8px 11px; font-size: 0.82rem; }
 
 .ex-shell { display: flex; flex-direction: column; gap: 18px; }
 
