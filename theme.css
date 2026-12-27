@@ -1,12 +1,410 @@
-html,html:has(body.dark){background:#000}
-body,body.dark{background:transparent!important}
-body::before,body.dark::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(0,0,0,.05),rgba(0,0,0,.3)),url("wave.svg") center/cover no-repeat}
-body.dark header{background:rgba(3,22,26,.72)!important;backdrop-filter:blur(14px);border-bottom:1px solid rgba(45,212,191,.35);box-shadow:0 8px 30px rgba(0,0,0,.5)!important}
-body.dark .card,body.dark section,body.dark nav,body.dark .tabs,body.dark .panel{background:rgba(6,22,28,.78)!important;backdrop-filter:blur(14px);border:1px solid rgba(45,212,191,.25)!important;border-radius:20px;box-shadow:0 10px 32px rgba(0,0,0,.45)!important}
-body.dark input,body.dark select,body.dark textarea{background:rgba(2,14,18,.85)!important;border-color:rgba(45,212,191,.3)!important;border-radius:14px!important}
-body.dark button[type=submit],body.dark nav button.active,body.dark .tabs button.active,body.dark .tab.active{background:linear-gradient(120deg,#0d9488,#22d3ee)!important;color:#00171a!important}
-body.dark button{border-radius:14px!important}
-/* Clean modern form fields */
-html body.dark input:not([type=checkbox]):not([type=radio]):not([type=file]),html body.dark select,html body.dark textarea{min-height:48px!important;padding:12px 14px!important;background:#f8fafc!important;color:#0f172a!important;border:1px solid #cbd5e1!important;border-radius:8px!important;font-weight:500!important;font-size:15px!important;color-scheme:light;box-shadow:0 1px 2px rgba(0,0,0,.25)!important}
-html body.dark input::placeholder,html body.dark textarea::placeholder{color:#64748b!important;font-weight:400}
-html body.dark input:focus,html body.dark select:focus,html body.dark textarea:focus{outline:none!important;border-color:#14b8a6!important;box-shadow:0 0 0 3px rgba(45,212,191,.35)!important}
+/* ==========================================================================
+   CampusMate — Exact design copied from campusmate-design.html
+   Applied across EVERY tab, overriding style.css / polish.css / module CSS.
+   ========================================================================== */
+
+:root,
+html,
+html:has(body.dark) {
+  color-scheme: dark;
+  --bg: #07061a;
+  --text: #f4f2ff;
+  --dim: #b4aed6;
+  --a: #8b5cf6;
+  --b: #ec4899;
+  --c: #22d3ee;
+  --glass: rgba(255, 255, 255, 0.06);
+  --line: rgba(255, 255, 255, 0.14);
+  background: var(--bg) !important;
+}
+
+body,
+body.dark {
+  --bg: #07061a;
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-alt: rgba(255, 255, 255, 0.05);
+  --text: #f4f2ff;
+  --muted: #b4aed6;
+  --border: rgba(255, 255, 255, 0.14);
+  background: var(--bg) !important;
+  color: var(--text) !important;
+  font-family: "Sora", system-ui, sans-serif !important;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Remove old wave.svg / radial backdrop from style.css */
+body::before,
+body.dark::before {
+  content: none !important;
+  display: none !important;
+}
+
+/* Exact floating aurora blobs from campusmate-design.html */
+.blob {
+  position: fixed;
+  width: 55vmax;
+  height: 55vmax;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.45;
+  z-index: -1;
+  pointer-events: none;
+  animation: drift 14s ease-in-out infinite alternate;
+}
+.blob.b1 { background: var(--a); top: -20vmax; left: -15vmax; }
+.blob.b2 { background: var(--b); bottom: -25vmax; right: -15vmax; animation-delay: -5s; }
+.blob.b3 { background: var(--c); top: 30%; left: 45%; width: 30vmax; height: 30vmax; opacity: 0.25; animation-delay: -9s; }
+@keyframes drift { to { transform: translate(12vw, 10vh) scale(1.25); } }
+
+/* Header — compact glass bar matching sample */
+body.dark header.topbar {
+  background: var(--glass) !important;
+  border-bottom: 1px solid var(--line) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  box-shadow: none !important;
+  padding: 12px 0 !important;
+  margin-bottom: 10px !important;
+}
+header.topbar::after { display: none !important; }
+header.topbar .logo {
+  background: linear-gradient(90deg, var(--a), var(--b)) !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  color: #fff !important;
+  font-family: "Sora", sans-serif !important;
+  box-shadow: 0 0 24px rgba(139, 92, 246, 0.45) !important;
+}
+header.topbar .brand h1 {
+  font-family: "Sora", sans-serif !important;
+  font-size: 1.25rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.03em !important;
+  color: var(--text) !important;
+  background: none !important;
+  -webkit-text-fill-color: var(--text) !important;
+}
+header.topbar .subtitle { color: var(--dim) !important; }
+
+body.dark .xp-pill,
+body.dark .user-badge {
+  background: var(--glass) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--text) !important;
+  border-radius: 99px !important;
+}
+body.dark .xp-fill {
+  background: linear-gradient(90deg, var(--a), var(--b), var(--c)) !important;
+}
+body.dark #logoutBtn {
+  background: var(--glass) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--text) !important;
+  border-radius: 99px !important;
+  font-family: "Sora", sans-serif !important;
+}
+body.dark #logoutBtn:hover {
+  border-color: #c4b5fd !important;
+  box-shadow: 0 0 22px rgba(236, 72, 153, 0.4) !important;
+}
+
+/* Main container width matching sample */
+main.container {
+  max-width: 1050px !important;
+  margin: auto !important;
+  padding: 14px 18px 60px !important;
+}
+
+/* Exact sticky pill nav + spring-sliding pill from campusmate-design.html */
+body.dark .tabs[hidden] { display: none !important; }
+body.dark .tabs {
+  position: sticky !important;
+  top: 12px !important;
+  z-index: 25 !important;
+  width: max-content !important;
+  max-width: 96% !important;
+  margin: 12px auto 24px !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  padding: 6px !important;
+  gap: 0 !important;
+  border-radius: 99px !important;
+  background: var(--glass) !important;
+  border: 1px solid var(--line) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  overflow-x: auto !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35) !important;
+}
+.fx-pill {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--a), var(--b));
+  transition: 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+body.dark .tabs .tab {
+  position: relative !important;
+  z-index: 1 !important;
+  background: none !important;
+  border: 0 !important;
+  color: var(--text) !important;
+  font: 600 13.5px "Sora", sans-serif !important;
+  padding: 10px 16px !important;
+  border-radius: 99px !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  box-shadow: none !important;
+}
+body.dark .tabs:not(.fx-pill-ready) .tab.active {
+  background: linear-gradient(90deg, var(--a), var(--b)) !important;
+}
+
+/* Exact huge animated gradient heading from campusmate-design.html */
+.fx-hero {
+  margin: 8px 0 26px;
+}
+.fx-hero h1 {
+  margin: 0 !important;
+  font-family: "Sora", system-ui, sans-serif !important;
+  font-size: clamp(38px, 8vw, 76px) !important;
+  font-weight: 800 !important;
+  line-height: 1.05 !important;
+  letter-spacing: -0.04em !important;
+  background: linear-gradient(90deg, #fff, #c4b5fd, #f9a8d4, #67e8f9, #fff) !important;
+  background-size: 250% 100% !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  color: transparent !important;
+  animation: shine 7s linear infinite !important;
+  padding-bottom: 6px !important;
+}
+.fx-hero .fx-sub {
+  color: var(--dim);
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+@keyframes shine { to { background-position: -250% 0; } }
+
+/* Exact glass cards with radial violet mouse glow + entrance animation (EVERY TAB) */
+body.dark .card,
+body.dark .x-view,
+body.dark .ex-panel,
+body.dark .ex-paper,
+body.dark .ex-quiz-card,
+body.dark .at-card,
+body.dark .lm-panel,
+body.dark .ss-card,
+body.dark .rr-card,
+body.dark .ex-sub-card,
+body.dark .ex-mode-card,
+body.dark .lm-sub-card,
+body.dark .lm-exp-card,
+body.dark .stat-card {
+  position: relative;
+  padding: 24px !important;
+  border-radius: 26px !important;
+  background: var(--glass) !important;
+  border: 1px solid var(--line) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  box-shadow: none !important;
+  overflow: hidden;
+  transition: transform 0.2s, border-color 0.3s;
+  animation: in 0.7s both cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.fx-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(280px at var(--x, 50%) var(--y, 50%), rgba(167, 139, 250, 0.35), transparent 70%);
+  opacity: 0;
+  transition: 0.3s;
+  pointer-events: none;
+  z-index: 0;
+}
+.fx-glow > * { position: relative; z-index: 1; }
+body.dark .fx-glow:hover { border-color: #c4b5fd !important; }
+body.dark .fx-glow:hover::before { opacity: 1; }
+@keyframes in { from { opacity: 0; translate: 0 50px; scale: 0.94; } }
+
+/* Inner list items & hero banners matched cleanly to glass style */
+body.dark .item,
+body.dark .mess-opt,
+body.dark .completed-row,
+body.dark .log-entry,
+body.dark .at-class-row,
+body.dark .at-sub-card,
+body.dark .rr-room,
+body.dark .ss-item,
+body.dark .lm-guide-block,
+body.dark .ex-part,
+body.dark .ex-day-card,
+body.dark .ex-rank-row,
+body.dark .rr-stat {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 18px !important;
+  color: var(--text) !important;
+}
+body.dark .ex-hero,
+body.dark .at-hero,
+body.dark .lm-hero,
+body.dark .ss-hero,
+body.dark .rr-hero {
+  background: linear-gradient(125deg, rgba(139, 92, 246, 0.32), rgba(236, 72, 153, 0.25), rgba(34, 211, 238, 0.18)) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 26px !important;
+  box-shadow: none !important;
+}
+body.dark .hero-input {
+  border-top: 1px solid var(--line) !important;
+}
+
+/* Big readable numbers matching sample */
+body.dark .stat-num,
+body.dark .at-overall strong,
+body.dark .rr-stat strong {
+  font-family: "Sora", sans-serif !important;
+  font-weight: 800 !important;
+  color: var(--text) !important;
+}
+
+/* Headings & text */
+body.dark h2, body.dark h3, body.dark .item-title, body.dark .completed-title, body.dark .role-title, body.dark .mini-title {
+  font-family: "Sora", sans-serif !important;
+  color: var(--text) !important;
+}
+body.dark .muted, body.dark .empty, body.dark .subtitle, body.dark .log-reason {
+  color: var(--dim) !important;
+}
+
+/* Login card */
+body.dark #authView {
+  max-width: 460px !important;
+  margin: 36px auto !important;
+  padding: 30px !important;
+}
+body.dark #authTitle {
+  font-family: "Sora", sans-serif !important;
+  font-size: clamp(28px, 5vw, 40px) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.03em !important;
+  background: linear-gradient(90deg, #fff, #c4b5fd, #f9a8d4, #67e8f9, #fff) !important;
+  background-size: 250% 100% !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  color: transparent !important;
+  animation: shine 7s linear infinite !important;
+}
+
+/* Bento layout on Home (#activeView) */
+#activeView {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+#activeView > .grid-main {
+  margin-bottom: 0 !important;
+  gap: 16px !important;
+}
+#activeView > .grid-main:first-of-type {
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) !important;
+}
+
+/* Exact CTA buttons & click ripple from campusmate-design.html */
+body.dark .btn,
+body.dark button[type="submit"] {
+  position: relative !important;
+  overflow: hidden !important;
+  border-radius: 99px !important;
+  font-family: "Sora", sans-serif !important;
+  font-weight: 600 !important;
+  transition: 0.25s !important;
+}
+body.dark .btn-primary,
+body.dark button[type="submit"] {
+  padding: 12px 24px !important;
+  border: 0 !important;
+  color: #fff !important;
+  background: linear-gradient(90deg, var(--a), var(--b)) !important;
+  cursor: pointer !important;
+}
+body.dark .btn-primary:hover,
+body.dark button[type="submit"]:hover {
+  box-shadow: 0 0 36px var(--b) !important;
+  translate: 0 -3px !important;
+}
+body.dark .btn-secondary {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--text) !important;
+}
+body.dark .btn-secondary:hover {
+  border-color: #c4b5fd !important;
+  box-shadow: 0 0 22px rgba(139, 92, 246, 0.4) !important;
+}
+body.dark .btn-resolve { background: #15803d !important; border: 0 !important; color: #fff !important; }
+body.dark .btn-delete, body.dark .btn-authority { background: #991b1b !important; border: 0 !important; color: #fff !important; }
+body.dark .btn-ghost { background: transparent !important; color: var(--dim) !important; }
+body.dark .btn-ghost:hover { color: var(--text) !important; }
+
+.rip {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  margin: -10px;
+  border-radius: 50%;
+  background: #fff8;
+  animation: rip 0.6s forwards;
+  pointer-events: none;
+}
+@keyframes rip { to { scale: 18; opacity: 0; } }
+
+button:focus-visible { outline: 2px solid var(--c) !important; }
+
+/* Readable high-contrast form fields on dark glass */
+html body.dark input:not([type=checkbox]):not([type=radio]):not([type=file]),
+html body.dark select,
+html body.dark textarea {
+  min-height: 46px !important;
+  padding: 11px 14px !important;
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 14px !important;
+  font-family: "Sora", sans-serif !important;
+  font-size: 14px !important;
+  color-scheme: light;
+}
+html body.dark input::placeholder,
+html body.dark textarea::placeholder { color: #64748b !important; }
+html body.dark input:focus,
+html body.dark select:focus,
+html body.dark textarea:focus {
+  outline: none !important;
+  border-color: var(--a) !important;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.35) !important;
+}
+
+/* Badges & Tags */
+body.dark .tag-deadline, body.dark .count { background: linear-gradient(90deg, var(--a), var(--b)) !important; color: #fff !important; }
+body.dark .tag-high, body.dark .tag-escalated, body.dark .tag-authority { background: #dc2626 !important; color: #fff !important; }
+body.dark .tag-low { background: #15803d !important; color: #fff !important; }
+body.dark .tag-medium { background: #b45309 !important; color: #fef3c7 !important; }
+
+/* Mobile */
+@media (max-width: 700px) {
+  #activeView > .grid-main:first-of-type { grid-template-columns: 1fr !important; }
+  body.dark .tabs { max-width: 100% !important; }
+  body.dark .card, body.dark .x-view { padding: 18px !important; border-radius: 22px !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
