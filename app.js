@@ -15,7 +15,7 @@ const REWARDS = [
   { id: "book", name: "Library extra book", cost: 150, code: "LIB" },
   { id: "pass", name: "Event priority pass", cost: 200, code: "EVT" }
 ];
-const MEAL_XP = { lunch: 10, dinner: 10, breakfast: 5, snacks: 5 };
+const MEAL_CLAIM_XP = 5;
 const MEAL_LIST = [
   { key: "breakfast", label: "Breakfast" },
   { key: "lunch", label: "Lunch" },
@@ -82,10 +82,40 @@ const staffMessTabBtn = document.getElementById("staffMessTabBtn");
 const messDateInput = document.getElementById("messDate");
 const saveMessBtn = document.getElementById("saveMessBtn");
 const messStatus = document.getElementById("messStatus");
+function getTodayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
 function getTomorrowKey() {
   const d = new Date();
   d.setDate(d.getDate() + 1);
   return d.toISOString().slice(0, 10);
+}
+
+function ensureTodayMealCodes() {
+  const todayKey = getTodayKey();
+  if (!state.messCodes) state.messCodes = {};
+  if (!state.messCodes[todayKey]) {
+    const codes = {};
+    MEAL_LIST.forEach((m) => {
+      codes[m.key] = String(Math.floor(1000 + Math.random() * 9000));
+    });
+    state.messCodes[todayKey] = codes;
+    saveState();
+  }
+  return state.messCodes[todayKey];
+}
+
+function renderStaffMessCodes() {
+  const el = document.getElementById("staffMessCodes");
+  if (!el) return;
+  const todayKey = getTodayKey();
+  const codes = ensureTodayMealCodes();
+  el.innerHTML = `<div class="card-head"><h2><span class="sec-icon" aria-hidden="true">🔑</span>Today's Meal Codes (${esc(todayKey)})</h2></div>
+    <div class="mess-grid">${MEAL_LIST.map((m) => `<div class="mess-opt" style="justify-content:space-between;cursor:default;">
+      <span>${esc(m.label)}</span>
+      <strong class="tag tag-deadline" style="font-size:1rem;letter-spacing:0.12em;">${esc(codes[m.key])}</strong>
+    </div>`).join("")}</div>`;
 }
 
 if (messDateInput && !messDateInput.value) {
@@ -129,6 +159,7 @@ function getProgress(username) {
   if (!Array.isArray(p.xpHistory)) p.xpHistory = [];
   if (!p.mess) p.mess = {};
   if (!p.messXpAwarded) p.messXpAwarded = {};
+  if (!p.messClaimed) p.messClaimed = {};
   if (!p.messRatings) p.messRatings = {};
   return p;
 }
@@ -858,7 +889,7 @@ function render() {
     document.getElementById("staffMainView").hidden = needsDept || staffTab !== "main";
     document.getElementById("staffMessView").hidden = needsDept || !isMessStaff || staffTab !== "mess";
     if (!needsDept) {
-      if (staffTab === "mess" && isMessStaff) { renderMessHeadcount("staffMessHeadcount", "staffMessDate"); renderMenuAndRatingsStaffAdmin("staffMenuEditor", "staffRatingsView"); }
+      if (staffTab === "mess" && isMessStaff) { renderStaffMessCodes(); renderMessHeadcount("staffMessHeadcount", "staffMessDate"); renderMenuAndRatingsStaffAdmin("staffMenuEditor", "staffRatingsView"); }
       else renderStaff();
     }
     return;
@@ -939,8 +970,7 @@ function render() {
       const d = messDateInput.value || getTomorrowKey();
       const savedMeals = prog.mess[d] || {};
       document.querySelectorAll("[data-meal]").forEach((cb) => { cb.checked = !!savedMeals[cb.dataset.meal]; });
-      const earned = prog.messXpAwarded[d] || 0;
-      if (messStatus) messStatus.textContent = `XP earned for ${d}: ${earned} (max 2 highest-value meals).`;
+      if (messStatus) messStatus.textContent = `Headcount saved for ${d} (no XP for skipping).`;
       renderStudentMenuAndRatings(prog, d);
     }
     return;
@@ -1087,25 +1117,60 @@ messDateInput.addEventListener("change", render);
 saveMessBtn.addEventListener("click", () => {
   const me = state.currentUser && state.currentUser.username;
   if (!me || state.currentUser.role !== "student") return;
-  const dateKey = messDateInput.value || new Date().toISOString().slice(0, 10);
+  const dateKey = messDateInput.value || getTomorrowKey();
   const prog = getProgress(me);
   const entry = {};
-  const vals = [];
   document.querySelectorAll("[data-meal]").forEach((cb) => {
-    const meal = cb.dataset.meal;
-    entry[meal] = cb.checked;
-    if (cb.checked) vals.push(MEAL_XP[meal] || 0);
+    entry[cb.dataset.meal] = cb.checked;
   });
   prog.mess[dateKey] = entry;
-  const topTwoXp = vals.sort((a, b) => b - a).slice(0, 2).reduce((s, v) => s + v, 0);
-  const prevXp = prog.messXpAwarded[dateKey] || 0;
-  const delta = topTwoXp - prevXp;
-  prog.messXpAwarded[dateKey] = topTwoXp;
-  addXp(me, delta, `Mess skip informed for ${dateKey}`);
-  addLog("Mess update", `Saved for ${dateKey}`, `Not eating in mess (${topTwoXp} XP for top 2 meals; change: ${delta >= 0 ? "+" : ""}${delta} XP).`);
+  addLog("Mess update", `Saved for ${dateKey}`, "Headcount preference saved (no XP for skipping).");
   saveState();
   render();
 });
+
+const claimMealForm = document.getElementById("claimMealForm");
+if (claimMealForm) {
+  claimMealForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const me = state.currentUser && state.currentUser.username;
+    if (!me || state.currentUser.role !== "student") return;
+    const meal = document.getElementById("claimMealSelect").value;
+    const codeInput = document.getElementById("claimMealCode");
+    const msg = document.getElementById("claimMealMsg");
+    const entered = codeInput.value.trim();
+    const todayKey = getTodayKey();
+    const mealObj = MEAL_LIST.find((m) => m.key === meal);
+    const mealLabel = mealObj ? mealObj.label : meal;
+    const prog = getProgress(me);
+    const claimKey = `${todayKey}:${meal}`;
+
+    if (!/^\d{4}$/.test(entered)) {
+      msg.textContent = "Enter the 4-digit code shown by mess staff.";
+      return;
+    }
+    if (prog.mess[todayKey] && prog.mess[todayKey][meal]) {
+      msg.textContent = `Cannot claim XP: ${mealLabel} is marked "Not eating" for today.`;
+      return;
+    }
+    if (prog.messClaimed[claimKey]) {
+      msg.textContent = "Already claimed.";
+      return;
+    }
+    const codes = ensureTodayMealCodes();
+    if (entered !== codes[meal]) {
+      msg.textContent = `Wrong code for ${mealLabel}.`;
+      return;
+    }
+    prog.messClaimed[claimKey] = true;
+    addXp(me, MEAL_CLAIM_XP, `Ate ${mealLabel} in mess (${todayKey})`);
+    addLog("Mess XP", `${mealLabel} claimed`, `Valid code entered by ${me}. +${MEAL_CLAIM_XP} XP.`);
+    codeInput.value = "";
+    msg.textContent = `+${MEAL_CLAIM_XP} XP claimed for ${mealLabel}!`;
+    saveState();
+    render();
+  });
+}
 staffNoticeForm.addEventListener("submit", (e) => { e.preventDefault(); postNotice(staffNoticeInput, staffNoticeError); });
 adminNoticeForm.addEventListener("submit", (e) => { e.preventDefault(); postNotice(adminNoticeInput, adminNoticeError); });
 clearLogBtn.addEventListener("click", () => {
