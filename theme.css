@@ -54,14 +54,14 @@ body.dark::before {
   height: 58vmax;
   border-radius: 50%;
   filter: blur(85px);
-  opacity: 0.72;
+  opacity: 0.43;
   z-index: 0;
   pointer-events: none;
   animation: drift 14s ease-in-out infinite alternate;
 }
 .blob.b1 { background: #8b5cf6; top: -18vmax; left: -14vmax; }
 .blob.b2 { background: #ec4899; bottom: -22vmax; right: -14vmax; animation-delay: -5s; }
-.blob.b3 { background: #22d3ee; top: 28%; left: 40%; width: 34vmax; height: 34vmax; opacity: 0.42; animation-delay: -9s; }
+.blob.b3 { background: #22d3ee; top: 28%; left: 40%; width: 34vmax; height: 34vmax; opacity: 0.25; animation-delay: -9s; }
 @keyframes drift { to { transform: translate(12vw, 10vh) scale(1.25); } }
 
 /* Header — compact glass bar matching sample */
