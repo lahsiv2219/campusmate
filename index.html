@@ -11,8 +11,9 @@
   <link rel="stylesheet" href="skillswap.css" />
   <link rel="stylesheet" href="roomradar.css" />
   <link rel="stylesheet" href="polish.css" />
+  <link rel="stylesheet" href="theme.css" />
 </head>
-<body>
+<body class="dark">
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand">
@@ -23,7 +24,7 @@
         </div>
       </div>
       <div class="header-right">
-        <button type="button" id="themeToggleBtn" class="btn btn-logout" aria-label="Toggle dark mode">🌙 Dark</button>
+        <button type="button" id="themeToggleBtn" class="btn btn-logout" aria-label="Toggle dark mode" hidden>🌙 Dark</button>
         <div id="xpPill" class="xp-pill" aria-live="polite" hidden>
           <div class="xp-top">
             <span class="xp-label">Day <strong id="dayCount">0</strong></span>

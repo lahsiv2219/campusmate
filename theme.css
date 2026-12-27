@@ -1,0 +1,8 @@
+html,html:has(body.dark){background:#000}
+body,body.dark{background:transparent!important}
+body::before,body.dark::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(0,0,0,.05),rgba(0,0,0,.3)),url("wave.svg") center/cover no-repeat}
+body.dark header{background:rgba(3,22,26,.72)!important;backdrop-filter:blur(14px);border-bottom:1px solid rgba(45,212,191,.35);box-shadow:0 8px 30px rgba(0,0,0,.5)!important}
+body.dark .card,body.dark section,body.dark nav,body.dark .tabs,body.dark .panel{background:rgba(6,22,28,.78)!important;backdrop-filter:blur(14px);border:1px solid rgba(45,212,191,.25)!important;border-radius:20px;box-shadow:0 10px 32px rgba(0,0,0,.45)!important}
+body.dark input,body.dark select,body.dark textarea{background:rgba(2,14,18,.85)!important;border-color:rgba(45,212,191,.3)!important;border-radius:14px!important}
+body.dark button[type=submit],body.dark nav button.active,body.dark .tabs button.active,body.dark .tab.active{background:linear-gradient(120deg,#0d9488,#22d3ee)!important;color:#00171a!important}
+body.dark button{border-radius:14px!important}
