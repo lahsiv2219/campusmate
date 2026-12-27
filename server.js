@@ -4,7 +4,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const MODEL = "gemini-3.5-flash-lite";
 const VERIFY_FALLBACK_MODEL = "gemini-3.6-flash";
 const PAPER_MODEL = "gemini-3.8-flash";
@@ -28,18 +28,21 @@ function findPyqs(subjectCode) {
   const code = String(subjectCode || "").trim().toUpperCase();
   if (!/^[A-Z]{2,5}-\d{3}$/.test(code)) return [];
   const found = [];
-  for (const ext of Object.keys(PYQ_MIMES)) {
-    const filePath = path.join(PYQ_DIR, code + ext);
-    if (fs.existsSync(filePath)) {
-      found.push({ name: code + ext, mime: PYQ_MIMES[ext], data: fs.readFileSync(filePath).toString("base64") });
+  try {
+    for (const ext of Object.keys(PYQ_MIMES)) {
+      const filePath = path.join(PYQ_DIR, code + ext);
+      if (fs.existsSync(filePath)) {
+        found.push({ name: code + ext, mime: PYQ_MIMES[ext], data: fs.readFileSync(filePath).toString("base64") });
+      }
     }
-  }
+  } catch (_) {}
   return found;
 }
 const DEPTS = ["Electrical", "Plumbing", "IT", "Cleaning", "Mess", "General"];
 const PRIORITIES = ["High", "Medium", "Low"];
 
 function readKey() {
+  if (process.env.GEMINI_API_KEY) return String(process.env.GEMINI_API_KEY).trim();
   for (const name of [".env"]) {
     try {
       const line = fs.readFileSync(path.join(__dirname, name), "utf8").split(/\r?\n/).find((l) => l.includes("GEMINI_API_KEY="));
@@ -131,21 +134,24 @@ New complaint: ${JSON.stringify(text)}`;
   return out;
 }
 
-http.createServer((req, res) => {
-  // Only this laptop's own page may use the server.
-  if (![`localhost:${PORT}`, `127.0.0.1:${PORT}`].includes(req.headers.host)) return send(res, 403, "text/plain", "Forbidden");
-  if (req.method === "GET" && req.url.split("?")[0] === "/api/pyq-status") {
+function handleRequest(req, res) {
+  const urlPath = (req.url || "/").split("?")[0];
+  // Restrict local runs to localhost only; Vercel handles domain routing online.
+  if (!process.env.VERCEL && ![`localhost:${PORT}`, `127.0.0.1:${PORT}`].includes(req.headers.host)) {
+    return send(res, 403, "text/plain", "Forbidden");
+  }
+  if (req.method === "GET" && urlPath === "/api/pyq-status") {
     return send(res, 200, "application/json", JSON.stringify({ available: listPyqCodes() }));
   }
-  if (req.method === "POST" && (req.url === "/api/triage" || req.url === "/api/ai")) {
+  if (req.method === "POST" && (urlPath === "/api/triage" || urlPath === "/api/ai")) {
     if (!String(req.headers["content-type"]).startsWith("application/json")) return send(res, 415, "text/plain", "JSON only");
     let raw = "";
-    req.on("data", (c) => { raw += c; if (raw.length > (req.url === "/api/ai" ? 15000000 : 100000)) req.destroy(); });
+    req.on("data", (c) => { raw += c; if (raw.length > (urlPath === "/api/ai" ? 15000000 : 100000)) req.destroy(); });
     req.on("end", async () => {
       try {
         const { text, open, prompt, files, subjectCode, usePyq, usePaperModel } = JSON.parse(raw);
         let out;
-        if (req.url === "/api/ai") {
+        if (urlPath === "/api/ai") {
           const allFiles = Array.isArray(files) ? [...files] : [];
           let pyqCount = 0;
           if (usePyq && subjectCode) {
@@ -171,10 +177,16 @@ http.createServer((req, res) => {
     });
     return;
   }
-  const name = req.url.split("?")[0].slice(1) || "index.html";
+  const name = urlPath.slice(1) || "index.html";
   if (!Object.hasOwn(FILES, name)) return send(res, 404, "text/plain", "Not found");
   fs.readFile(path.join(__dirname, name), (err, data) => err ? send(res, 404, "text/plain", "Not found") : send(res, 200, FILES[name], data));
-}).listen(PORT, "127.0.0.1", () => {
-  console.log(`CampusMate is running: open http://localhost:${PORT}`);
-  console.log(readKey() ? "Gemini key found." : "WARNING: no key in .env");
-});
+}
+
+if (require.main === module) {
+  http.createServer(handleRequest).listen(PORT, "127.0.0.1", () => {
+    console.log(`CampusMate is running: open http://localhost:${PORT}`);
+    console.log(readKey() ? "Gemini key found." : "WARNING: no GEMINI_API_KEY in env or .env");
+  });
+}
+
+module.exports = handleRequest;
