@@ -1145,6 +1145,8 @@ authForm.addEventListener("submit", async (e) => {
   authUser.value = "";
   authPass.value = "";
   currentTab = "active";
+  staffTab = "main";
+  adminTab = "main";
   saveState();
   render();
 });
@@ -1152,6 +1154,8 @@ authForm.addEventListener("submit", async (e) => {
 logoutBtn.addEventListener("click", () => {
   state.currentUser = null;
   currentTab = "active";
+  staffTab = "main";
+  adminTab = "main";
   clearPendingPhoto();
   saveState();
   render();

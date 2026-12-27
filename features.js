@@ -2,8 +2,8 @@
    Self-contained: adds its own tabs and screens on top of app.js. Rule-based, no XP. */
 (function () {
   const STUDENT_TABS = { attendance: "Attendance", rooms: "RoomRadar", skills: "SkillSwap", exams: "ExamRescue", labs: "LabMate" };
-  const STAFF_TABS = { rooms: "RoomRadar", exams: "ExamRescue", labs: "LabMate" };
-  const ADMIN_TABS = { rooms: "RoomRadar", skills: "SkillSwap", exams: "ExamRescue", labs: "LabMate" };
+  const STAFF_TABS = {};
+  const ADMIN_TABS = {};
   let roomSearch = "";
 
   // ---------- data ----------
@@ -196,8 +196,11 @@
   </style>`);
 
   function renderExtra() {
+    document.querySelectorAll(".x-view").forEach((el) => { el.hidden = true; });
     const user = state.currentUser;
     if (!user) return;
+    if (user.role === "staff" && !STAFF_TABS[staffTab] && staffTab !== "mess") staffTab = "main";
+    if (user.role === "admin" && !ADMIN_TABS[adminTab] && adminTab !== "mess") adminTab = "main";
     const cfg = {
       student: ["studentView", currentTab, STUDENT_TABS],
       staff: ["staffView", staffTab, STAFF_TABS],
