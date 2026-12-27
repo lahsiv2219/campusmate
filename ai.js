@@ -49,8 +49,12 @@
       const out = await res.json();
       if (!res.ok) throw new Error(out.error);
       if (out.isComplaint === false) throw new Error("This does not look like a campus complaint.");
+      const dup = state.complaints.find((c) => c.id === out.duplicateOf && c.status === "open");
       if (pendingBeforePhoto) {
-        if (isDuplicatePhoto(pendingBeforePhoto)) {
+        const usedElsewhere = (state.complaints || []).some(
+          (c) => c.afterPhoto === pendingBeforePhoto || (c.beforePhoto === pendingBeforePhoto && (!dup || c.id !== dup.id))
+        );
+        if (usedElsewhere) {
           throw new Error("This exact photo was already used in another complaint. Please take a new photo.");
         }
         errorEl.textContent = "Checking photo...";
@@ -87,7 +91,6 @@ If unsure about ANY check, answer false (and fakeLooking: true if suspicious).`;
       errorEl.textContent = "";
       // Stop if the user logged out or changed the text while waiting.
       if (state.currentUser && state.currentUser.username === user && inputEl.value.trim() === text) {
-        const dup = state.complaints.find((c) => c.id === out.duplicateOf && c.status === "open");
         decision = { ...out, text, dup, place: out.place || "Unspecified location" };
         handleSubmit({ preventDefault() {} });
       }
