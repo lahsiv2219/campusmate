@@ -21,16 +21,23 @@ html:has(body.dark) {
 body,
 body.dark {
   --bg: #07061a;
-  --surface: rgba(255, 255, 255, 0.06);
+  --surface: rgba(255, 255, 255, 0.07);
   --surface-alt: rgba(255, 255, 255, 0.05);
   --text: #f4f2ff;
-  --muted: #b4aed6;
-  --border: rgba(255, 255, 255, 0.14);
-  background: var(--bg) !important;
+  --muted: #c4b5fd;
+  --border: rgba(255, 255, 255, 0.16);
+  background: transparent !important;
   color: var(--text) !important;
   font-family: "Sora", system-ui, sans-serif !important;
   min-height: 100vh;
   overflow-x: hidden;
+}
+
+/* Keep page content above the bright aurora blobs */
+body.dark header.topbar,
+body.dark main.container {
+  position: relative;
+  z-index: 1;
 }
 
 /* Remove old wave.svg / radial backdrop from style.css */
@@ -40,21 +47,21 @@ body.dark::before {
   display: none !important;
 }
 
-/* Exact floating aurora blobs from campusmate-design.html */
+/* Bright moving aurora blobs (always visible above html bg, behind glass cards) */
 .blob {
   position: fixed;
-  width: 55vmax;
-  height: 55vmax;
+  width: 58vmax;
+  height: 58vmax;
   border-radius: 50%;
-  filter: blur(90px);
-  opacity: 0.45;
-  z-index: -1;
+  filter: blur(85px);
+  opacity: 0.72;
+  z-index: 0;
   pointer-events: none;
   animation: drift 14s ease-in-out infinite alternate;
 }
-.blob.b1 { background: var(--a); top: -20vmax; left: -15vmax; }
-.blob.b2 { background: var(--b); bottom: -25vmax; right: -15vmax; animation-delay: -5s; }
-.blob.b3 { background: var(--c); top: 30%; left: 45%; width: 30vmax; height: 30vmax; opacity: 0.25; animation-delay: -9s; }
+.blob.b1 { background: #8b5cf6; top: -18vmax; left: -14vmax; }
+.blob.b2 { background: #ec4899; bottom: -22vmax; right: -14vmax; animation-delay: -5s; }
+.blob.b3 { background: #22d3ee; top: 28%; left: 40%; width: 34vmax; height: 34vmax; opacity: 0.42; animation-delay: -9s; }
 @keyframes drift { to { transform: translate(12vw, 10vh) scale(1.25); } }
 
 /* Header — compact glass bar matching sample */
@@ -116,31 +123,32 @@ main.container {
   padding: 14px 18px 60px !important;
 }
 
-/* Exact sticky pill nav + spring-sliding pill from campusmate-design.html */
+/* Wrapping pill nav + spring-sliding pill so ALL tabs are fully visible */
 body.dark .tabs[hidden] { display: none !important; }
 body.dark .tabs {
   position: sticky !important;
   top: 12px !important;
   z-index: 25 !important;
-  width: max-content !important;
-  max-width: 96% !important;
+  width: 100% !important;
+  max-width: 100% !important;
   margin: 12px auto 24px !important;
   display: flex !important;
-  flex-wrap: nowrap !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  align-items: center !important;
   padding: 6px !important;
-  gap: 0 !important;
-  border-radius: 99px !important;
+  gap: 4px !important;
+  border-radius: 26px !important;
   background: var(--glass) !important;
   border: 1px solid var(--line) !important;
   backdrop-filter: blur(18px) !important;
   -webkit-backdrop-filter: blur(18px) !important;
-  overflow-x: auto !important;
+  overflow: visible !important;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35) !important;
 }
 .fx-pill {
   position: absolute;
   top: 6px;
-  bottom: 6px;
   left: 0;
   border-radius: 99px;
   background: linear-gradient(90deg, var(--a), var(--b));
@@ -151,11 +159,12 @@ body.dark .tabs {
 body.dark .tabs .tab {
   position: relative !important;
   z-index: 1 !important;
+  flex: 0 1 auto !important;
   background: none !important;
   border: 0 !important;
   color: var(--text) !important;
-  font: 600 13.5px "Sora", sans-serif !important;
-  padding: 10px 16px !important;
+  font: 600 12.5px "Sora", sans-serif !important;
+  padding: 8px 13px !important;
   border-radius: 99px !important;
   cursor: pointer !important;
   white-space: nowrap !important;

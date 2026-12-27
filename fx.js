@@ -56,9 +56,13 @@
     }
     bar.classList.add("fx-pill-ready");
     const l = b.offsetLeft + "px";
+    const t = b.offsetTop + "px";
     const w = b.offsetWidth + "px";
+    const h = b.offsetHeight + "px";
     if (pill.style.left !== l) pill.style.left = l;
+    if (pill.style.top !== t) pill.style.top = t;
     if (pill.style.width !== w) pill.style.width = w;
+    if (pill.style.height !== h) pill.style.height = h;
   }
 
   function moveAllPills() {
